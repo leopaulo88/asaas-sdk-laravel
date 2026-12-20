@@ -31,6 +31,12 @@ class SubscriptionCreate extends BaseEntity
         public ?array $split = null,
         public ?Callback $callback = null,
 
+        /**
+         * Pix Automático authorization mode offered with the subscription.
+         * Asaas defaults to OPTIONAL for eligible subscriptions; send DISABLED to opt out.
+         */
+        public ?string $pixAutomaticAuthorizationMode = null,
+
         // Credit Card
         public ?CreditCard $creditCard = null,
         public ?CreditCardHolderInfo $creditCardHolderInfo = null,
@@ -166,6 +172,18 @@ class SubscriptionCreate extends BaseEntity
         }
 
         $this->callback = $callback;
+
+        return $this;
+    }
+
+    /**
+     * Set the Pix Automático authorization mode (e.g. OPTIONAL or DISABLED).
+     *
+     * @see https://docs.asaas.com/changelog
+     */
+    public function pixAutomaticAuthorizationMode(string $mode): self
+    {
+        $this->pixAutomaticAuthorizationMode = $mode;
 
         return $this;
     }

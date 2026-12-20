@@ -18,6 +18,26 @@ beforeEach(function () {
 
 describe('PaymentResource', function () {
 
+    describe('new payment identifier format', function () {
+
+        it('should find payment whose id contains an underscore segment', function () {
+            Http::fake([
+                'https://sandbox.asaas.com/api/v3/payments/pay_1_a1B2c3D4e5F6g7' => Http::response([
+                    'object' => 'payment',
+                    'id' => 'pay_1_a1B2c3D4e5F6g7',
+                    'status' => 'PENDING',
+                ]),
+            ]);
+
+            $result = $this->paymentResource->find('pay_1_a1B2c3D4e5F6g7');
+
+            expect($result)->toBeInstanceOf(PaymentResponse::class)
+                ->and($result->id)->toBe('pay_1_a1B2c3D4e5F6g7');
+
+            Http::assertSent(fn ($request) => $request->url() === 'https://sandbox.asaas.com/api/v3/payments/pay_1_a1B2c3D4e5F6g7');
+        });
+    });
+
     describe('list method', function () {
 
         it('should list payments with correct endpoint', function () {

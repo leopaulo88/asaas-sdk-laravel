@@ -76,6 +76,39 @@ describe('SubscriptionResource', function () {
                 ->and($result->value)->toBe(149.90);
         });
 
+        it('should send pixAutomaticAuthorizationMode when set', function () {
+            Http::fake([
+                'https://sandbox.asaas.com/api/v3/subscriptions' => Http::response([
+                    'object' => 'subscription',
+                    'id' => 'sub_pix',
+                    'status' => 'ACTIVE',
+                ]),
+            ]);
+
+            $subscription = (new SubscriptionCreate)
+                ->customer('cus_pix')
+                ->billingType('PIX')
+                ->value(50.0)
+                ->cycle('MONTHLY')
+                ->pixAutomaticAuthorizationMode('DISABLED');
+
+            $this->subscriptionResource->create($subscription);
+
+            Http::assertSent(function ($request) {
+                return $request['pixAutomaticAuthorizationMode'] === 'DISABLED'
+                    && $request['billingType'] === 'PIX';
+            });
+        });
+
+        it('should accept pixAutomaticAuthorizationMode from array data', function () {
+            $subscription = SubscriptionCreate::fromArray([
+                'customer' => 'cus_pix',
+                'pixAutomaticAuthorizationMode' => 'OPTIONAL',
+            ]);
+
+            expect($subscription->toArray())->toHaveKey('pixAutomaticAuthorizationMode', 'OPTIONAL');
+        });
+
         it('should send correct request data', function () {
             Http::fake([
                 'https://sandbox.asaas.com/api/v3/subscriptions' => Http::response([
