@@ -6,6 +6,7 @@ The Account Resource allows you to retrieve information about your Asaas account
 
 - [Getting Account Information](#getting-account-information)
 - [Creating Sub-Accounts](#creating-sub-accounts)
+- [Confirming Commercial Data](#confirming-commercial-data)
 - [Webhook Configuration](#webhook-configuration)
 - [Entity Reference](#entity-reference)
 - [Best Practices](#best-practices)
@@ -147,6 +148,33 @@ $account = Asaas::accounts()->create(
 echo "Account created with ID: {$account->id}\n";
 echo "API Key: {$account->apiKey}\n";
 ```
+
+## Confirming Commercial Data
+
+Asaas requires sub-accounts to confirm their commercial data once a year. After the deadline, the API answers `403` to every endpoint except these two, which must be called with the sub-account's own API key:
+
+```php
+$myAccount = Asaas::withApiKey($subAccountApiKey)->myAccount();
+
+$info = $myAccount->commercialInfo();
+$info->commercialInfoExpiration->isExpired;     // bool
+$info->commercialInfoExpiration->scheduledDate; // Carbon
+
+$myAccount->updateCommercialInfo([
+    'personType' => 'JURIDICA',
+    'cpfCnpj' => '66625514000140',
+    'companyType' => 'LIMITED',
+    'companyName' => $info->availableCompanyNames[0],
+    'incomeValue' => 25000,
+    // ...every other field
+]);
+```
+
+- Send every field: Asaas may erase the ones left out. `incomeValue` is required.
+- When changing `companyName`, use exactly one of the values in `availableCompanyNames`.
+- Changed data may trigger a new review of the account.
+- Moving to another city resets the account's fiscal settings, if any, and cancels its scheduled invoices (NFS-e).
+- `status()` may still return `APPROVED` after the data expires. Check `commercialInfoExpiration->isExpired` or listen to the `ACCOUNT_STATUS_COMMERCIAL_INFO_EXPIRED` webhook instead.
 
 ## Webhook Configuration
 
