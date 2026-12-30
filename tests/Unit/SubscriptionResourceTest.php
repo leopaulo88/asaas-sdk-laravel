@@ -394,15 +394,26 @@ describe('SubscriptionResource', function () {
         it('should update credit card with array data', function () {
             $subscriptionId = 'sub_123';
             $creditCardData = [
-                'holderName' => 'João Silva',
-                'number' => '4111111111111111',
-                'expiryMonth' => '12',
-                'expiryYear' => '2028',
-                'ccv' => '123',
+                'creditCard' => [
+                    'holderName' => 'João Silva',
+                    'number' => '4111111111111111',
+                    'expiryMonth' => '12',
+                    'expiryYear' => '2028',
+                    'ccv' => '123',
+                ],
+                'creditCardHolderInfo' => [
+                    'name' => 'João Silva',
+                    'email' => 'joao@example.com',
+                    'cpfCnpj' => '12345678901',
+                    'postalCode' => '01310100',
+                    'addressNumber' => '123',
+                    'phone' => '11987654321',
+                ],
+                'remoteIp' => '203.0.113.1',
             ];
 
             Http::fake([
-                "https://sandbox.asaas.com/api/v3/subscriptions/{$subscriptionId}/creditCard" => Http::response([
+                "https://sandbox.asaas.com/api/v3/subscriptions/{$subscriptionId}/updateCreditCard" => Http::response([
                     'object' => 'subscription',
                     'id' => $subscriptionId,
                     'customer' => 'cus_123',
@@ -416,14 +427,16 @@ describe('SubscriptionResource', function () {
             expect($result)->toBeInstanceOf(SubscriptionResponse::class)
                 ->and($result->id)->toBe($subscriptionId)
                 ->and($result->billingType)->toBe('CREDIT_CARD');
+
+            Http::assertSent(fn ($request) => $request->data() == $creditCardData);
         });
 
         it('should update credit card with SubscriptionUpdateCreditCard entity', function () {
             $subscriptionId = 'sub_456';
-            $creditCard = new SubscriptionUpdateCreditCard;
+            $creditCard = SubscriptionUpdateCreditCard::make()->creditCardToken('token_123')->remoteIp('203.0.113.1');
 
             Http::fake([
-                "https://sandbox.asaas.com/api/v3/subscriptions/{$subscriptionId}/creditCard" => Http::response([
+                "https://sandbox.asaas.com/api/v3/subscriptions/{$subscriptionId}/updateCreditCard" => Http::response([
                     'object' => 'subscription',
                     'id' => $subscriptionId,
                     'status' => 'ACTIVE',
@@ -437,8 +450,9 @@ describe('SubscriptionResource', function () {
                 ->and($result->id)->toBe($subscriptionId);
 
             Http::assertSent(function ($request) use ($subscriptionId) {
-                return $request->method() === 'PUT'
-                    && $request->url() === "https://sandbox.asaas.com/api/v3/subscriptions/{$subscriptionId}/creditCard";
+                return $request->method() === 'POST'
+                    && $request->url() === "https://sandbox.asaas.com/api/v3/subscriptions/{$subscriptionId}/updateCreditCard"
+                    && $request->data() == ['creditCardToken' => 'token_123', 'remoteIp' => '203.0.113.1'];
             });
         });
 

@@ -13,6 +13,14 @@ use Leopaulo88\Asaas\Entities\Common\Split;
 
 class InstallmentCreate extends BaseEntity
 {
+    /**
+     * The installment endpoint names these fields differently from the payment one.
+     */
+    private const API_FIELDS = [
+        'split' => 'splits',
+        'externalReference' => 'paymentExternalReference',
+    ];
+
     public function __construct(
         public ?int $installmentCount = null,
         public ?string $customer = null,
@@ -204,5 +212,36 @@ class InstallmentCreate extends BaseEntity
         $this->remoteIp = $remoteIp;
 
         return $this;
+    }
+
+    /**
+     * Returns the request body: split and externalReference use the names the API expects.
+     */
+    public function toArray(bool $preserveEmpty = false): array
+    {
+        $data = parent::toArray($preserveEmpty);
+
+        foreach (self::API_FIELDS as $property => $field) {
+            if (array_key_exists($property, $data)) {
+                $data[$field] = $data[$property];
+                unset($data[$property]);
+            }
+        }
+
+        return $data;
+    }
+
+    /**
+     * Accepts both the property names and the names used by the API. If both are sent, the API name wins.
+     */
+    public static function fromArray(array $data): static
+    {
+        foreach (self::API_FIELDS as $property => $field) {
+            if (isset($data[$field])) {
+                $data[$property] = $data[$field];
+            }
+        }
+
+        return parent::fromArray($data);
     }
 }

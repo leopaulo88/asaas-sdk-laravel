@@ -114,7 +114,7 @@ class InstallmentResource extends BaseResource
             }
         }
 
-        $res = $this->post("installments/{$id}/splits", ['splits' => $splitsArray]);
+        $res = $this->put("installments/{$id}/splits", ['splits' => $splitsArray]);
 
         $returnSplits = [];
         foreach (data_get($res, 'splits', []) as $split) {

@@ -93,9 +93,9 @@ class SubscriptionResource extends BaseResource
     }
 
     /**
-     * Update the credit card of a subscription.
+     * Update the credit card of a subscription and of its pending payments, without charging it.
      *
-     * @see https://docs.asaas.com/reference/update-credit-card-of-subscription
+     * @see https://docs.asaas.com/reference/update-subscription-credit-card
      */
     public function updateCreditCard(string $id, array|SubscriptionUpdateCreditCard $creditCard): SubscriptionResponse
     {
@@ -103,7 +103,7 @@ class SubscriptionResource extends BaseResource
             $creditCard = SubscriptionUpdateCreditCard::fromArray($creditCard);
         }
 
-        return $this->put("/subscriptions/{$id}/creditCard", $creditCard->toArray());
+        return $this->post("/subscriptions/{$id}/updateCreditCard", $creditCard->toArray());
     }
 
     /**
