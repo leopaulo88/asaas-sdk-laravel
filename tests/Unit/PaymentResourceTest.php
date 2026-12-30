@@ -506,4 +506,29 @@ describe('PaymentResource', function () {
 
     });
 
+    describe('pixAutomaticAuthorizationId field', function () {
+
+        it('should send the authorization when creating a payment', function (array|PaymentCreate $payment) {
+            Http::fake([
+                'https://sandbox.asaas.com/api/v3/payments' => Http::response(['object' => 'payment', 'id' => 'pay_123']),
+            ]);
+
+            $this->paymentResource->create($payment);
+
+            Http::assertSent(fn ($request) => $request->method() === 'POST' && $request->data() === [
+                'billingType' => 'PIX',
+                'pixAutomaticAuthorizationId' => '89060430-aceb-447c-a981-07ee15daf00c',
+            ]);
+        })->with([
+            'array' => fn () => [
+                'billingType' => 'PIX',
+                'pixAutomaticAuthorizationId' => '89060430-aceb-447c-a981-07ee15daf00c',
+            ],
+            'entity' => fn () => PaymentCreate::make()
+                ->billingType('PIX')
+                ->pixAutomaticAuthorizationId('89060430-aceb-447c-a981-07ee15daf00c'),
+        ]);
+
+    });
+
 });

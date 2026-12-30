@@ -10,6 +10,7 @@ use Leopaulo88\Asaas\Concerns\HasInstallments;
 use Leopaulo88\Asaas\Concerns\HasMyAccount;
 use Leopaulo88\Asaas\Concerns\HasPayments;
 use Leopaulo88\Asaas\Concerns\HasPix;
+use Leopaulo88\Asaas\Concerns\HasPixAutomatic;
 use Leopaulo88\Asaas\Concerns\HasSubscriptions;
 use Leopaulo88\Asaas\Concerns\HasTransfers;
 use Leopaulo88\Asaas\Concerns\HasWebhooks;
@@ -17,7 +18,7 @@ use Leopaulo88\Asaas\Support\AsaasClient;
 
 class Asaas
 {
-    use HasAccounts, HasCreditCards, HasCustomers, HasFinance, HasInstallments, HasMyAccount, HasPayments, HasPix, HasSubscriptions, HasTransfers, HasWebhooks;
+    use HasAccounts, HasCreditCards, HasCustomers, HasFinance, HasInstallments, HasMyAccount, HasPayments, HasPix, HasPixAutomatic, HasSubscriptions, HasTransfers, HasWebhooks;
 
     protected AsaasClient $client;
 
