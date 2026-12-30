@@ -2,10 +2,12 @@
 
 namespace Leopaulo88\Asaas\Resources;
 
+use Leopaulo88\Asaas\Entities\Common\BankSlip;
 use Leopaulo88\Asaas\Entities\Common\Deleted;
 use Leopaulo88\Asaas\Entities\Common\Pix;
 use Leopaulo88\Asaas\Entities\Common\Refund;
 use Leopaulo88\Asaas\Entities\List\ListResponse;
+use Leopaulo88\Asaas\Entities\Payment\BankSlipRefundResponse;
 use Leopaulo88\Asaas\Entities\Payment\BillingInfoResponse;
 use Leopaulo88\Asaas\Entities\Payment\PaymentCreate;
 use Leopaulo88\Asaas\Entities\Payment\PaymentCreditCard;
@@ -190,6 +192,41 @@ class PaymentResource extends BaseResource
         }
 
         return $this->post("/payments/{$id}/refund", $refund->toArray());
+    }
+
+    /**
+     * List the refunds of a payment. The items have no object type: use getDataAs(Refund::class) to get entities.
+     *
+     * @see https://docs.asaas.com/reference/retrieve-refunds-of-a-single-payment
+     */
+    public function refunds(string $id): ListResponse
+    {
+        return $this->get("/payments/{$id}/refunds");
+    }
+
+    /**
+     * Start the refund of a payment paid by bank slip. The amount is only refunded after the customer
+     * fills in their bank details at the returned requestUrl.
+     *
+     * @see https://docs.asaas.com/reference/refund-bank-slip
+     */
+    public function refundBankSlip(string $id): BankSlipRefundResponse
+    {
+        $response = $this->post("/payments/{$id}/bankSlip/refund");
+
+        return BankSlipRefundResponse::fromArray($response);
+    }
+
+    /**
+     * Retrieve the bank slip identification field (linha digitável), nossoNumero and barCode of a payment.
+     *
+     * @see https://docs.asaas.com/reference/obter-linha-digitavel-do-boleto
+     */
+    public function identificationField(string $id): BankSlip
+    {
+        $response = $this->get("/payments/{$id}/identificationField");
+
+        return BankSlip::fromArray($response);
     }
 
     /**
