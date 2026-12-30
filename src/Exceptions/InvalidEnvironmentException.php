@@ -13,4 +13,15 @@ class InvalidEnvironmentException extends AsaasException
 
         parent::__construct($message, $code, $previous, $data);
     }
+
+    /**
+     * For actions that Asaas only offers in the sandbox.
+     */
+    public static function sandboxOnly(): self
+    {
+        $exception = new self('production', ['sandbox']);
+        $exception->message = 'This action is only available in the Asaas sandbox.';
+
+        return $exception;
+    }
 }

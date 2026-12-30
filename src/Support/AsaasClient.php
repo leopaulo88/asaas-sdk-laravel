@@ -30,6 +30,14 @@ class AsaasClient
             });
     }
 
+    /**
+     * Whether requests go to the Asaas sandbox. It checks the URL because `asaas.api_urls` accepts any environment name.
+     */
+    public function isSandbox(): bool
+    {
+        return str_contains((string) parse_url($this->config['base_url'], PHP_URL_HOST), 'sandbox');
+    }
+
     protected function buildConfig(?string $apiKey, ?string $environment): array
     {
         $environment = $environment ?? Config::get('asaas.environment', 'sandbox');
