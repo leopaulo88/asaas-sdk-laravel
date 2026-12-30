@@ -60,6 +60,8 @@ $result = Asaas::webhooks()->create($webhook);
 ## Listing Webhooks
 
 ```php
+use Leopaulo88\Asaas\Entities\Webhook\WebhookResponse;
+
 // List all webhooks
 $webhooks = Asaas::webhooks()->list();
 
@@ -69,7 +71,7 @@ $webhooks = Asaas::webhooks()->list([
     'limit' => 20
 ]);
 
-foreach ($webhooks->data as $webhook) {
+foreach ($webhooks->getDataAs(WebhookResponse::class) as $webhook) {
     echo "Webhook: {$webhook->name} - {$webhook->url}\n";
     echo "Status: " . ($webhook->enabled ? 'Enabled' : 'Disabled') . "\n";
     echo "Events: " . implode(', ', $webhook->events) . "\n";
@@ -130,7 +132,7 @@ $paymentEvents = [
     'PAYMENT_CONFIRMED',         // Payment was confirmed
     'PAYMENT_RECEIVED',          // Payment was received
     'PAYMENT_CREDIT_CARD_CAPTURE_REFUSED',  // Credit card capture was refused
-    'PAYMENT_AWAITING_CHARGEBACK_DEBIT',    // Payment is awaiting chargeback debit
+    'PAYMENT_AWAITING_CHARGEBACK_REVERSAL', // Payment is awaiting chargeback reversal
     'PAYMENT_DUNNING_RECEIVED',  // Dunning was received for payment
     'PAYMENT_DUNNING_REQUESTED', // Dunning was requested for payment
     'PAYMENT_BANK_SLIP_VIEWED',  // Bank slip was viewed
@@ -161,11 +163,30 @@ $transferEvents = [
 ];
 ```
 
+### Pix Automático Events
+
+```php
+$pixAutomaticEvents = [
+    'PIX_AUTOMATIC_RECURRING_AUTHORIZATION_CREATED',
+    'PIX_AUTOMATIC_RECURRING_AUTHORIZATION_ACTIVATED',
+    'PIX_AUTOMATIC_RECURRING_AUTHORIZATION_CANCELLED',
+    'PIX_AUTOMATIC_RECURRING_AUTHORIZATION_EXPIRED',
+    'PIX_AUTOMATIC_RECURRING_AUTHORIZATION_REFUSED',
+    'PIX_AUTOMATIC_RECURRING_PAYMENT_INSTRUCTION_CREATED',
+    'PIX_AUTOMATIC_RECURRING_PAYMENT_INSTRUCTION_SCHEDULED',
+    'PIX_AUTOMATIC_RECURRING_PAYMENT_INSTRUCTION_REFUSED',
+    'PIX_AUTOMATIC_RECURRING_PAYMENT_INSTRUCTION_CANCELLED',
+    'PIX_AUTOMATIC_RECURRING_ELIGIBILITY_UPDATED',
+];
+```
+
 ### Account Events
 
 ```php
 $accountEvents = [
-    'ACCOUNT_STATUS_UPDATED',    // Account status was updated
+    'ACCOUNT_STATUS_GENERAL_APPROVAL_APPROVED', // Account was approved
+    'ACCOUNT_STATUS_GENERAL_APPROVAL_REJECTED', // Account was rejected
+    'ACCOUNT_STATUS_COMMERCIAL_INFO_EXPIRED',   // Commercial data expired
 ];
 ```
 
@@ -193,7 +214,7 @@ $webhook = Asaas::webhooks()->create([
         'TRANSFER_FAILED',
         
         // Account events
-        'ACCOUNT_STATUS_UPDATED'
+        'ACCOUNT_STATUS_GENERAL_APPROVAL_APPROVED'
     ]
 ]);
 ```
@@ -284,7 +305,7 @@ echo 'OK';
 Properties available when creating/updating webhooks:
 
 ```php
-$webhook = new Webhook(
+$webhook = new WebhookCreate(
     name: 'WebhookCreate Name',           // string - WebhookCreate name
     url: 'https://example.com',     // string - WebhookCreate URL
     email: 'admin@example.com',     // string - Email for notifications
@@ -310,7 +331,7 @@ $webhook->email;                 // string - Email for notifications
 $webhook->enabled;               // bool - Whether webhook is enabled
 $webhook->interrupted;           // bool - Whether webhook is interrupted
 $webhook->apiVersion;            // int - API version
-$webhook->authToken;             // string - Authentication token
+$webhook->hasAuthToken;          // bool - Whether an authentication token is set
 $webhook->sendType;              // string - Send type
 $webhook->events;                // array - Events being listened for
 ```
@@ -426,10 +447,12 @@ $testPayment = Asaas::payments()->create([
 ### 5. Monitor Webhook Health
 
 ```php
+use Leopaulo88\Asaas\Entities\Webhook\WebhookResponse;
+
 // Regularly check webhook status
 $webhooks = Asaas::webhooks()->list();
 
-foreach ($webhooks->data as $webhook) {
+foreach ($webhooks->getDataAs(WebhookResponse::class) as $webhook) {
     if ($webhook->interrupted) {
         // WebhookCreate is having issues, investigate
         error_log("WebhookCreate {$webhook->name} is interrupted");

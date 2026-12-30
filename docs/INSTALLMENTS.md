@@ -11,9 +11,9 @@ use Leopaulo88\Asaas\Facades\Asaas;
 $installment = Asaas::installments()->create([
     'customer' => 'cus_000005492944',
     'billingType' => 'CREDIT_CARD',
-    'value' => 500.00,
     'installmentCount' => 5,
-    'installmentValue' => 100.00,
+    'value' => 100.00, // value of each installment
+    'dueDate' => '2025-01-15',
     'description' => 'Compra parcelada em 5x'
 ]);
 ```
@@ -31,9 +31,8 @@ use Leopaulo88\Asaas\Entities\Installment\InstallmentCreate;
 $installment = Asaas::installments()->create([
     'customer' => 'cus_000005492944',
     'billingType' => 'CREDIT_CARD',
-    'value' => 500.00,
     'installmentCount' => 5,
-    'installmentValue' => 100.00,
+    'value' => 100.00, // value of each installment
     'description' => 'Produto X parcelado',
     'dueDate' => '2024-01-15',
     'creditCard' => [
@@ -50,44 +49,59 @@ $installment = Asaas::installments()->create([
         'postalCode' => '01310-100',
         'addressNumber' => '123',
         'phone' => '11987654321'
-    ]
+    ],
+    'remoteIp' => '203.0.113.1' // IP of the customer, not of your server
 ]);
 
 // Using entity
 $installmentData = InstallmentCreate::make()
     ->customer('cus_000005492944')
-    ->billingType('CREDIT_CARD')
-    ->value(500.00)
+    ->billingType('BOLETO')
     ->installmentCount(5)
-    ->installmentValue(100.00)
+    ->totalValue(500.00) // or value() with the value of each installment
+    ->dueDate('2025-01-15')
     ->description('Produto X parcelado');
 
 $installment = Asaas::installments()->create($installmentData);
 ```
 
+#### Splits and External Reference
+
+```php
+$installment = Asaas::installments()->create([
+    'customer' => 'cus_000005492944',
+    'billingType' => 'BOLETO',
+    'installmentCount' => 5,
+    'value' => 100.00,
+    'dueDate' => '2025-01-15',
+    'split' => [
+        ['walletId' => 'wal_000001234567', 'percentualValue' => 30.0]
+    ],
+    'externalReference' => 'order_001'
+]);
+```
+
+The SDK sends these fields as `splits` and `paymentExternalReference`, the names this endpoint expects. You can also use those names in the array; they win if you send both.
+
 ### List Installments
 
-Retrieve a paginated list of installments with optional filters.
+Retrieve a paginated list of installments.
 
 ```php
 // List all installments
 $installments = Asaas::installments()->list();
 
-// List with filters
+// List with pagination
 $installments = Asaas::installments()->list([
-    'customer' => 'cus_000005492944',
-    'status' => 'PENDING',
     'offset' => 0,
-    'limit' => 20,
-    'dateCreated[ge]' => '2024-01-01',
-    'dateCreated[le]' => '2024-12-31'
+    'limit' => 20
 ]);
 
 // Access results
-foreach ($installments->data as $installment) {
+foreach ($installments->getData() as $installment) {
     echo "Installment ID: {$installment->id}\n";
     echo "Value: R$ {$installment->value}\n";
-    echo "Status: {$installment->status}\n";
+    echo "Installments: {$installment->installmentCount}\n";
 }
 
 echo "Total: {$installments->totalCount}\n";
@@ -103,7 +117,7 @@ $installment = Asaas::installments()->find('ins_000000123456');
 echo "Customer: {$installment->customer}\n";
 echo "Total Value: R$ {$installment->value}\n";
 echo "Installments: {$installment->installmentCount}\n";
-echo "Status: {$installment->status}\n";
+echo "Value of each: R$ {$installment->paymentValue}\n";
 ```
 
 ### Remove Installment
@@ -128,12 +142,10 @@ $payments = Asaas::installments()->listPayments('ins_000000123456');
 
 // List with filters
 $payments = Asaas::installments()->listPayments('ins_000000123456', [
-    'status' => 'CONFIRMED',
-    'offset' => 0,
-    'limit' => 10
+    'status' => 'CONFIRMED'
 ]);
 
-foreach ($payments->data as $payment) {
+foreach ($payments->getData() as $payment) {
     echo "Payment ID: {$payment->id}\n";
     echo "Due Date: {$payment->dueDate}\n";
     echo "Value: R$ {$payment->value}\n";
@@ -148,7 +160,9 @@ Process a refund for an installment.
 ```php
 $refundedInstallment = Asaas::installments()->refund('ins_000000123456');
 
-echo "Refund Status: {$refundedInstallment->status}\n";
+foreach ($refundedInstallment->refunds ?? [] as $refund) {
+    echo "Refund: {$refund->value} - {$refund->status}\n";
+}
 ```
 
 ### Update Payment Splits
@@ -175,6 +189,14 @@ foreach ($updatedSplits as $split) {
 }
 ```
 
+To link a split to a specific installment, set `installmentNumber`. It also works in the `split` of a new installment, and cannot be combined with `totalFixedValue`:
+
+```php
+$updatedSplits = Asaas::installments()->updateSplits('ins_000000123456', [
+    ['walletId' => 'wal_000001234567', 'fixedValue' => 50.00, 'installmentNumber' => 2]
+]);
+```
+
 ## Installment Entities
 
 ### InstallmentCreate
@@ -189,9 +211,8 @@ use Leopaulo88\Asaas\Entities\Common\CreditCardHolderInfo;
 $installment = InstallmentCreate::make()
     ->customer('cus_000005492944')
     ->billingType('CREDIT_CARD')
-    ->value(1000.00)
     ->installmentCount(10)
-    ->installmentValue(100.00)
+    ->value(100.00) // value of each installment
     ->description('Compra parcelada')
     ->dueDate('2024-01-15')
     ->creditCard(
@@ -210,7 +231,8 @@ $installment = InstallmentCreate::make()
             ->postalCode('01310-100')
             ->addressNumber('123')
             ->phone('11987654321')
-    );
+    )
+    ->remoteIp('203.0.113.1');
 ```
 
 ### InstallmentResponse
@@ -218,18 +240,25 @@ $installment = InstallmentCreate::make()
 Response entity containing installment information:
 
 ```php
-// Properties available in InstallmentResponse
-$installment->id;                    // string - Unique identifier
-$installment->customer;              // string - Customer ID
-$installment->billingType;           // string - Payment method
-$installment->value;                 // float - Total value
-$installment->installmentCount;      // int - Number of installments
-$installment->installmentValue;      // float - Value per installment
-$installment->description;           // string - Description
-$installment->status;                // string - Current status
-$installment->dateCreated;           // string - Creation date
-$installment->dueDate;              // string - First installment due date
-$installment->originalDueDate;       // string - Original due date
+public ?string $object = null;
+public ?string $id = null;
+public ?float $value = null;
+public ?float $netValue = null;
+public ?float $paymentValue = null;
+public ?int $installmentCount = null;
+public ?string $billingType = null;
+public ?Carbon $paymentDate = null;
+public ?string $description = null;
+public ?int $expirationDay = null;
+public ?Carbon $dateCreated = null;
+public ?string $customer = null;
+public ?string $paymentLink = null;
+public ?string $checkoutSession = null;
+public ?string $transactionReceiptUrl = null;
+public ?Chargeback $chargeback = null;
+public ?CreditCardTokenResponse $creditCard = null;
+public ?bool $deleted = null;
+public ?array $refunds = null; // Refund[]
 ```
 
 ## Billing Types
@@ -240,9 +269,9 @@ Supported billing types for installments:
 - `BOLETO` - Bank slip payments
 - `PIX` - PIX payments
 
-## Installment Status
+## Payment Status
 
-Possible installment statuses:
+An installment has no status of its own. Each of its payments has one:
 
 - `PENDING` - Awaiting payment
 - `RECEIVED` - Payment received
@@ -260,18 +289,12 @@ Possible installment statuses:
 
 ### List Installments Parameters
 
-- `customer` (string) - Filter by customer ID
-- `status` (string) - Filter by installment status
 - `offset` (int) - Starting element for pagination (default: 0)
 - `limit` (int) - Number of elements to return, max 100 (default: 10)
-- `dateCreated[ge]` (string) - Filter by creation date (greater than or equal) - Format: YYYY-MM-DD
-- `dateCreated[le]` (string) - Filter by creation date (less than or equal) - Format: YYYY-MM-DD
 
 ### List Payments Parameters
 
 - `status` (string) - Filter payments by status
-- `offset` (int) - Starting element for pagination (default: 0)
-- `limit` (int) - Number of elements to return, max 100 (default: 10)
 
 ## Error Handling
 
@@ -286,7 +309,7 @@ try {
     $installment = Asaas::installments()->create($data);
 } catch (BadRequestException $e) {
     // Handle validation errors
-    foreach ($e->getErrors() as $error) {
+    foreach ($e->getData()['errors'] ?? [] as $error) {
         echo "Error: {$error['description']}\n";
     }
 } catch (NotFoundException $e) {
@@ -302,7 +325,7 @@ try {
 
 ```php
 // Always validate required fields
-$requiredFields = ['customer', 'billingType', 'value', 'installmentCount'];
+$requiredFields = ['customer', 'billingType', 'dueDate', 'installmentCount'];
 foreach ($requiredFields as $field) {
     if (empty($data[$field])) {
         throw new InvalidArgumentException("Field {$field} is required");
@@ -317,8 +340,9 @@ foreach ($requiredFields as $field) {
 $installment = Asaas::installments()->create([
     'customer' => $customerId,
     'billingType' => 'CREDIT_CARD',
-    'value' => $totalValue,
+    'totalValue' => $totalValue,
     'installmentCount' => $installments,
+    'dueDate' => $dueDate,
     'creditCard' => $creditCardData, // Make sure this comes from a secure source
     'creditCardHolderInfo' => $holderInfo
 ]);
@@ -327,22 +351,24 @@ $installment = Asaas::installments()->create([
 unset($creditCardData, $holderInfo);
 ```
 
-### 3. Monitor Installment Status
+### 3. Monitor the Payments
 
 ```php
-// Regularly check installment status
-$installment = Asaas::installments()->find($installmentId);
+// Check the payments of an installment
+$payments = Asaas::installments()->listPayments($installmentId);
 
-switch ($installment->status) {
-    case 'PENDING':
-        // Send payment reminder
-        break;
-    case 'OVERDUE':
-        // Handle overdue payment
-        break;
-    case 'RECEIVED':
-        // Process successful payment
-        break;
+foreach ($payments->getData() as $payment) {
+    switch ($payment->status) {
+        case 'PENDING':
+            // Send payment reminder
+            break;
+        case 'OVERDUE':
+            // Handle overdue payment
+            break;
+        case 'RECEIVED':
+            // Process successful payment
+            break;
+    }
 }
 ```
 
@@ -358,12 +384,12 @@ do {
         'limit' => $limit
     ]);
     
-    foreach ($installments->data as $installment) {
+    foreach ($installments->getData() as $installment) {
         // Process installment
     }
     
     $offset += $limit;
-} while ($installments->hasMore);
+} while ($installments->hasMore());
 ```
 
 ## Related Documentation

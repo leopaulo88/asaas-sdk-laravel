@@ -33,7 +33,7 @@ $customer = new CustomerCreate(
 ### 2. Static Factory Pattern (`make()`)
 
 ```php
-$customer = CustomerCreateEntity::make()
+$customer = CustomerCreate::make()
     ->name('John Doe')
     ->email('john@example.com')
     ->cpfCnpj('12345678901')
@@ -43,7 +43,7 @@ $customer = CustomerCreateEntity::make()
 ### 3. Array Hydration Pattern (`fromArray()`)
 
 ```php
-$customer = CustomerCreateEntity::fromArray([
+$customer = CustomerCreate::fromArray([
     'name' => 'John Doe',
     'email' => 'john@example.com',
     'cpfCnpj' => '12345678901',
@@ -53,25 +53,23 @@ $customer = CustomerCreateEntity::fromArray([
 
 ## Customer Entities
 
-### CustomerCreateEntity
+### CustomerCreate
 
 Used for creating new customers.
 
 ```php
 // Constructor
-$customer = new CustomerCreateEntity(
+$customer = new CustomerCreate(
     name: 'Jane Smith',
     email: 'jane@example.com',
-    cpfCnpj: '98765432100',
-    personType: 'FISICA'
+    cpfCnpj: '98765432100'
 );
 
 // Fluent
-$customer = CustomerCreateEntity::make()
+$customer = CustomerCreate::make()
     ->name('Jane Smith')
     ->email('jane@example.com')
     ->cpfCnpj('98765432100')
-    ->personType('FISICA')
     ->address('123 Main Street')
     ->addressNumber('123')
     ->postalCode('12345678')
@@ -79,37 +77,36 @@ $customer = CustomerCreateEntity::make()
     ->observations('VIP Customer');
 
 // From Array
-$customer = CustomerCreateEntity::fromArray([
+$customer = CustomerCreate::fromArray([
     'name' => 'Jane Smith',
     'email' => 'jane@example.com',
     'cpfCnpj' => '98765432100',
-    'personType' => 'FISICA',
     'address' => '123 Main Street',
     'addressNumber' => '123',
     'postalCode' => '12345678'
 ]);
 ```
 
-### CustomerUpdateEntity
+### CustomerUpdate
 
 Used for updating existing customers.
 
 ```php
 // Constructor
-$update = new CustomerUpdateEntity(
+$update = new CustomerUpdate(
     name: 'Jane Smith Updated',
     email: 'jane.updated@example.com'
 );
 
 // Fluent
-$update = CustomerUpdateEntity::make()
+$update = CustomerUpdate::make()
     ->name('Jane Smith Updated')
     ->email('jane.updated@example.com')
     ->phone('11888888888')
     ->observations('Updated information');
 
 // From Array
-$update = CustomerUpdateEntity::fromArray([
+$update = CustomerUpdate::fromArray([
     'name' => 'Jane Smith Updated',
     'email' => 'jane.updated@example.com',
     'phone' => '11888888888'
@@ -139,21 +136,21 @@ Used for creating new payments.
 // Constructor
 $payment = new PaymentCreate(
     customer: 'cus_123456789',
-    billingType: BillingType::BOLETO,
+    billingType: 'BOLETO',
     value: 150.00,
-    dueDate: '2025-12-31'
+    dueDate: Carbon::parse('2025-12-31')
 );
 
 // Fluent
 $payment = PaymentCreate::make()
     ->customer('cus_123456789')
-    ->billingType(BillingType::CREDIT_CARD)
+    ->billingType('CREDIT_CARD')
     ->value(299.90)
     ->dueDate('2025-12-31')
     ->description('Monthly subscription')
     ->installmentCount(3)
     ->discount(Discount::make()->value(10.00)->dueDateLimitDays(5))
-    ->fine(Fine::make()->value(2.50)->type(FineType::FIXED));
+    ->fine(Fine::make()->value(2.50)->type('FIXED'));
 
 // From Array
 $payment = PaymentCreate::fromArray([
@@ -202,28 +199,45 @@ Used for credit card payment information.
 ```php
 // Constructor
 $creditCard = new PaymentCreditCard(
-    holderName: 'John Doe',
-    number: '4111111111111111',
-    expiryMonth: '12',
-    expiryYear: '2028',
-    ccv: '123'
+    creditCard: new CreditCard(
+        holderName: 'John Doe',
+        number: '4111111111111111',
+        expiryMonth: '12',
+        expiryYear: '2028',
+        ccv: '123'
+    ),
+    creditCardHolderInfo: $holderInfo // CreditCardHolderInfo
 );
 
 // Fluent
 $creditCard = PaymentCreditCard::make()
-    ->holderName('John Doe')
-    ->number('4111111111111111')
-    ->expiryMonth('12')
-    ->expiryYear('2028')
-    ->ccv('123');
+    ->creditCard(
+        CreditCard::make()
+            ->holderName('John Doe')
+            ->number('4111111111111111')
+            ->expiryMonth('12')
+            ->expiryYear('2028')
+            ->ccv('123')
+    )
+    ->creditCardHolderInfo($holderInfo);
 
 // From Array
 $creditCard = PaymentCreditCard::fromArray([
-    'holderName' => 'John Doe',
-    'number' => '4111111111111111',
-    'expiryMonth' => '12',
-    'expiryYear' => '2028',
-    'ccv' => '123'
+    'creditCard' => [
+        'holderName' => 'John Doe',
+        'number' => '4111111111111111',
+        'expiryMonth' => '12',
+        'expiryYear' => '2028',
+        'ccv' => '123'
+    ],
+    'creditCardHolderInfo' => [
+        'name' => 'John Doe',
+        'email' => 'john@example.com',
+        'cpfCnpj' => '12345678901',
+        'postalCode' => '12345678',
+        'addressNumber' => '123',
+        'phone' => '11999999999'
+    ]
 ]);
 ```
 
@@ -237,19 +251,19 @@ Used for creating new subscriptions.
 // Constructor
 $subscription = new SubscriptionCreate(
     customer: 'cus_123456789',
-    billingType: BillingType::BOLETO,
+    billingType: 'BOLETO',
     value: 99.90,
     nextDueDate: Carbon::parse('2025-02-15'),
-    cycle: SubscriptionCycle::MONTHLY
+    cycle: 'MONTHLY'
 );
 
 // Fluent
 $subscription = SubscriptionCreate::make()
     ->customer('cus_123456789')
-    ->billingType(BillingType::CREDIT_CARD)
+    ->billingType('CREDIT_CARD')
     ->value(149.90)
     ->nextDueDate(Carbon::now()->addMonth())
-    ->cycle(SubscriptionCycle::MONTHLY)
+    ->cycle('MONTHLY')
     ->description('Premium Plan')
     ->maxPayments(12)
     ->endDate(Carbon::now()->addYear());
@@ -267,25 +281,23 @@ $subscription = SubscriptionCreate::fromArray([
 
 ### SubscriptionUpdate
 
-Used for updating existing subscriptions.
+Used for updating existing subscriptions. The value of a subscription cannot be updated.
 
 ```php
 // Constructor
 $update = new SubscriptionUpdate(
-    value: 119.90,
+    cycle: 'QUARTERLY',
     description: 'Updated Premium Plan'
 );
 
 // Fluent
 $update = SubscriptionUpdate::make()
-    ->value(159.90)
-    ->cycle(SubscriptionCycle::QUARTERLY)
+    ->cycle('QUARTERLY')
     ->description('Quarterly Premium Plan')
     ->nextDueDate(Carbon::now()->addQuarter());
 
 // From Array
 $update = SubscriptionUpdate::fromArray([
-    'value' => 199.90,
     'description' => 'Enterprise Plan',
     'cycle' => 'YEARLY'
 ]);
@@ -378,14 +390,14 @@ Discount configuration entity.
 $discount = new Discount(
     value: 10.00,
     dueDateLimitDays: 5,
-    type: DiscountType::FIXED
+    type: 'FIXED'
 );
 
 // Fluent
 $discount = Discount::make()
     ->value(15.00)
     ->dueDateLimitDays(7)
-    ->type(DiscountType::PERCENTAGE);
+    ->type('PERCENTAGE');
 
 // From Array
 $discount = Discount::fromArray([
@@ -403,13 +415,13 @@ Fine configuration entity.
 // Constructor
 $fine = new Fine(
     value: 5.00,
-    type: FineType::FIXED
+    type: 'FIXED'
 );
 
 // Fluent
 $fine = Fine::make()
     ->value(2.5)
-    ->type(FineType::PERCENTAGE);
+    ->type('PERCENTAGE');
 
 // From Array
 $fine = Fine::fromArray([
@@ -425,51 +437,49 @@ Interest configuration entity.
 ```php
 // Constructor
 $interest = new Interest(
-    value: 1.0,
-    type: InterestType::PERCENTAGE
+    value: 1.0 // percentage per month
 );
 
 // Fluent
 $interest = Interest::make()
-    ->value(2.5)
-    ->type(InterestType::PERCENTAGE);
+    ->value(2.5);
 
 // From Array
 $interest = Interest::fromArray([
-    'value' => 1.5,
-    'type' => 'PERCENTAGE'
+    'value' => 1.5
 ]);
 ```
 
 ### Split
 
-Payment splitting entity.
+Payment splitting entity. In installments, `installmentNumber` links the split to a specific installment.
 
 ```php
 // Constructor
 $split = new Split(
     walletId: 'wallet_123',
-    fixedValue: 50.00,
-    percentualValue: 25.0
+    fixedValue: 50.00
 );
 
 // Fluent
 $split = Split::make()
     ->walletId('wallet_456')
-    ->percentualValue(30.0)
-    ->status(SplitStatus::PENDING);
+    ->percentualValue(30.0);
 
 // From Array
 $split = Split::fromArray([
     'walletId' => 'wallet_789',
-    'fixedValue' => 75.00,
-    'status' => 'PENDING'
+    'fixedValue' => 75.00
 ]);
 ```
 
+### Pix Automático
+
+See the [Pix Automático entity reference](PIX_AUTOMATIC.md#entity-reference).
+
 ## Response Entities
 
-Response entities are read-only and automatically created from API responses. They cannot be instantiated manually.
+Response entities are automatically created from API responses. You do not need to instantiate them.
 
 ### PaymentResponse
 
@@ -479,8 +489,8 @@ $payment = Asaas::payments()->find('pay_123');
 // Access properties
 echo $payment->id; // "pay_123"
 echo $payment->value; // 150.00
-echo $payment->status->value; // "PENDING"
-echo $payment->dateCreated->format('Y-m-d H:i:s'); // "2025-01-15 10:30:00"
+echo $payment->status; // "PENDING"
+echo $payment->dateCreated->format('Y-m-d'); // "2025-01-15"
 
 // Check if has refunds
 if ($payment->refunds && count($payment->refunds) > 0) {
@@ -496,9 +506,9 @@ if ($payment->refunds && count($payment->refunds) > 0) {
 $subscription = Asaas::subscriptions()->find('sub_123');
 
 echo $subscription->id; // "sub_123"
-echo $subscription->status->value; // "ACTIVE"
-echo $subscription->cycle->value; // "MONTHLY"
-echo $subscription->nextDueDate; // "2025-02-15"
+echo $subscription->status; // "ACTIVE"
+echo $subscription->cycle; // "MONTHLY"
+echo $subscription->nextDueDate->format('Y-m-d'); // "2025-02-15"
 ```
 
 ### ListResponse
@@ -520,7 +530,7 @@ foreach ($customers->getData() as $customer) {
 ### Converting Entities to Arrays
 
 ```php
-$customer = CustomerCreateEntity::make()
+$customer = CustomerCreate::make()
     ->name('John Doe')
     ->email('john@example.com')
     ->cpfCnpj('12345678901');
@@ -544,7 +554,7 @@ $data = [
     'phone' => '11999999999'
 ];
 
-$customer = CustomerCreateEntity::fromArray($data);
+$customer = CustomerCreate::fromArray($data);
 ```
 
 ### Nested Entities
@@ -575,7 +585,7 @@ $payment = PaymentCreate::fromArray($paymentData);
 
 ```php
 // Use constructor for simple, known data
-$customer = new CustomerCreateEntity(
+$customer = new CustomerCreate(
     name: 'John Doe',
     email: 'john@example.com'
 );
@@ -583,7 +593,7 @@ $customer = new CustomerCreateEntity(
 // Use fluent for complex, conditional building
 $payment = PaymentCreate::make()
     ->customer('cus_123')
-    ->billingType(BillingType::BOLETO)
+    ->billingType('BOLETO')
     ->value(100.00);
 
 if ($hasDiscount) {
@@ -591,7 +601,7 @@ if ($hasDiscount) {
 }
 
 // Use fromArray for API data or form submissions
-$customer = CustomerCreateEntity::fromArray($request->validated());
+$customer = CustomerCreate::fromArray($request->validated());
 ```
 
 ### 2. Validation Before API Calls
@@ -621,16 +631,15 @@ function createPayment(array $data): PaymentResponse
 ```php
 class EntityFactory
 {
-    public static function customer(array $overrides = []): CustomerCreateEntity
+    public static function customer(array $overrides = []): CustomerCreate
     {
         $defaults = [
             'name' => 'Test Customer',
             'email' => 'test@example.com',
-            'cpfCnpj' => '12345678901',
-            'personType' => 'FISICA'
+            'cpfCnpj' => '12345678901'
         ];
         
-        return CustomerCreateEntity::fromArray(array_merge($defaults, $overrides));
+        return CustomerCreate::fromArray(array_merge($defaults, $overrides));
     }
     
     public static function payment(array $overrides = []): PaymentCreate

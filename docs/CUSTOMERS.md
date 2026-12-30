@@ -68,8 +68,7 @@ $customer = Asaas::customers()->create([
     'province' => 'Centro',
     'postalCode' => '12345678',
     'externalReference' => 'customer_123',
-    'observations' => 'VIP Customer',
-    'personType' => 'FISICA'
+    'observations' => 'VIP Customer'
 ]);
 ```
 
@@ -133,7 +132,7 @@ $customer = Asaas::customers()->find('cus_123456789');
 echo "Customer: {$customer->name}\n";
 echo "Email: {$customer->email}\n";
 echo "CPF/CNPJ: {$customer->cpfCnpj}\n";
-echo "Created: {$customer->dateCreated->format('Y-m-d H:i:s')}\n";
+echo "Created: {$customer->dateCreated->format('Y-m-d')}\n";
 ```
 
 ## Updating Customers
@@ -165,7 +164,7 @@ $customer = Asaas::customers()->update('cus_123456789', $updateData);
 ## Deleting Customers
 
 ```php
-$result = Asaas::customers()->delete('cus_123456789');
+$result = Asaas::customers()->remove('cus_123456789');
 
 if ($result->deleted) {
     echo "Customer {$result->id} was successfully deleted\n";
@@ -183,14 +182,14 @@ echo "Deleted status: " . ($customer->deleted ? 'Yes' : 'No') . "\n";
 
 ## Entity Reference
 
-### CustomerCreateEntity
+### CustomerCreate
 
-Properties available for customer creation:
+Properties available for customer creation. Asaas sets the person type from `cpfCnpj`:
 
 ```php
 public ?string $name = null;
-public ?string $email = null;
 public ?string $cpfCnpj = null;
+public ?string $email = null;
 public ?string $phone = null;
 public ?string $mobilePhone = null;
 public ?string $address = null;
@@ -206,42 +205,42 @@ public ?string $stateInscription = null;
 public ?string $observations = null;
 public ?string $groupName = null;
 public ?string $company = null;
-public ?PersonType $personType = null;
+public ?bool $foreignCustomer = null;
 ```
 
-### CustomerUpdateEntity
+### CustomerUpdate
 
-Same properties as CustomerCreateEntity, used for updates.
+Same properties as CustomerCreate, used for updates.
 
 ### CustomerResponse
 
 Response entity with all customer data:
 
 ```php
-public ?string $object;
-public ?string $id;
-public ?Carbon $dateCreated;
-public ?string $name;
-public ?string $email;
-public ?string $phone;
-public ?string $mobilePhone;
-public ?string $address;
-public ?string $addressNumber;
-public ?string $complement;
-public ?string $province;
-public ?string $postalCode;
-public ?string $cpfCnpj;
-public ?PersonType $personType;
-public ?bool $deleted;
-public ?string $additionalEmails;
-public ?string $externalReference;
-public ?bool $notificationDisabled;
-public ?string $observations;
-public ?string $municipalInscription;
-public ?string $stateInscription;
-public ?BrazilianState $city;
-public ?BrazilianState $state;
-public ?string $country;
+public ?string $object = null;
+public ?string $id = null;
+public ?Carbon $dateCreated = null;
+public ?string $name = null;
+public ?string $email = null;
+public ?string $phone = null;
+public ?string $mobilePhone = null;
+public ?string $address = null;
+public ?string $addressNumber = null;
+public ?string $complement = null;
+public ?string $province = null;
+public ?int $city = null;
+public ?string $cityName = null;
+public ?string $state = null;
+public ?string $country = null;
+public ?string $postalCode = null;
+public ?string $cpfCnpj = null;
+public ?string $personType = null;
+public ?bool $deleted = null;
+public ?string $additionalEmails = null;
+public ?string $externalReference = null;
+public ?bool $notificationDisabled = null;
+public ?string $observations = null;
+public ?bool $foreignCustomer = null;
 ```
 
 ## Error Handling
@@ -256,9 +255,8 @@ try {
     ]);
 } catch (BadRequestException $e) {
     echo "Validation error: " . $e->getMessage() . "\n";
-    $errors = $e->getErrors();
-    foreach ($errors as $field => $messages) {
-        echo "Field $field: " . implode(', ', $messages) . "\n";
+    foreach ($e->getData()['errors'] ?? [] as $error) {
+        echo "{$error['code']}: {$error['description']}\n";
     }
 } catch (NotFoundException $e) {
     echo "Customer not found: " . $e->getMessage() . "\n";
@@ -274,7 +272,6 @@ $company = Asaas::customers()->create([
     'name' => 'ACME Corporation',
     'email' => 'contact@acme.com',
     'cpfCnpj' => '12345678000195', // CNPJ
-    'personType' => 'JURIDICA',
     'phone' => '1133334444',
     'address' => 'Corporate Avenue',
     'addressNumber' => '1000',

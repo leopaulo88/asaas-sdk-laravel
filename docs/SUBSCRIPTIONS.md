@@ -46,6 +46,7 @@ $subscription = Asaas::subscriptions()->create([
 ### Using Entity
 
 ```php
+use Carbon\Carbon;
 use Leopaulo88\Asaas\Entities\Subscription\SubscriptionCreate;
 
 $subscriptionData = SubscriptionCreate::make()
@@ -94,8 +95,7 @@ $subscription = Asaas::subscriptions()->create([
         'type' => 'FIXED'
     ],
     'interest' => [
-        'value' => 2.0,
-        'type' => 'PERCENTAGE'
+        'value' => 2.0 // percentage per month
     ]
 ]);
 ```
@@ -108,7 +108,7 @@ $subscription = Asaas::subscriptions()->create([
 $subscriptions = Asaas::subscriptions()->list();
 
 foreach ($subscriptions->getData() as $subscription) {
-    echo "Subscription {$subscription->id}: {$subscription->value} - {$subscription->status->value}\n";
+    echo "Subscription {$subscription->id}: {$subscription->value} - {$subscription->status}\n";
 }
 ```
 
@@ -119,9 +119,7 @@ $subscriptions = Asaas::subscriptions()->list([
     'customer' => 'cus_123456789',
     'status' => 'ACTIVE',
     'billingType' => 'CREDIT_CARD',
-    'cycle' => 'MONTHLY',
-    'dateCreated[ge]' => '2025-01-01',
-    'dateCreated[le]' => '2025-12-31',
+    'externalReference' => 'plan_premium_001',
     'limit' => 50,
     'offset' => 0
 ]);
@@ -148,19 +146,20 @@ $subscription = Asaas::subscriptions()->find('sub_123456789');
 echo "Subscription: {$subscription->id}\n";
 echo "Customer: {$subscription->customer}\n";
 echo "Value: R$ {$subscription->value}\n";
-echo "Status: {$subscription->status->value}\n";
+echo "Status: {$subscription->status}\n";
 echo "Next Due Date: {$subscription->nextDueDate}\n";
-echo "Cycle: {$subscription->cycle->value}\n";
+echo "Cycle: {$subscription->cycle}\n";
 ```
 
 ## Updating Subscriptions
+
+The value of a subscription cannot be updated: the Asaas API has no such field, and the SDK ignores it. To change the price, create a new subscription and remove the old one.
 
 ### Basic Update
 
 ```php
 $subscription = Asaas::subscriptions()->update('sub_123456789', [
     'description' => 'Updated Premium Plan',
-    'value' => 119.90,
     'nextDueDate' => '2025-03-15'
 ]);
 ```
@@ -172,7 +171,6 @@ use Leopaulo88\Asaas\Entities\Subscription\SubscriptionUpdate;
 
 $updateData = SubscriptionUpdate::make()
     ->description('Updated via entity')
-    ->value(179.90)
     ->cycle('QUARTERLY')
     ->externalReference('updated_plan_001');
 
@@ -183,7 +181,7 @@ $subscription = Asaas::subscriptions()->update('sub_123456789', $updateData);
 
 ```php
 $subscription = Asaas::subscriptions()->update('sub_123456789', [
-    'value' => 249.90,
+    'updatePendingPayments' => true, // also apply to pending payments
     'discount' => [
         'value' => 25.00,
         'dueDateLimitDays' => 5
@@ -198,7 +196,7 @@ $subscription = Asaas::subscriptions()->update('sub_123456789', [
 ## Deleting Subscriptions
 
 ```php
-$result = Asaas::subscriptions()->delete('sub_123456789');
+$result = Asaas::subscriptions()->remove('sub_123456789');
 
 if ($result->deleted) {
     echo "Subscription {$result->id} was successfully deleted\n";
@@ -211,11 +209,22 @@ if ($result->deleted) {
 
 ```php
 $subscription = Asaas::subscriptions()->updateCreditCard('sub_123456789', [
-    'holderName' => 'John Doe',
-    'number' => '4111111111111111',
-    'expiryMonth' => '12',
-    'expiryYear' => '2028',
-    'ccv' => '123'
+    'creditCard' => [
+        'holderName' => 'John Doe',
+        'number' => '4111111111111111',
+        'expiryMonth' => '12',
+        'expiryYear' => '2028',
+        'ccv' => '123'
+    ],
+    'creditCardHolderInfo' => [
+        'name' => 'John Doe',
+        'email' => 'john@example.com',
+        'cpfCnpj' => '12345678901',
+        'postalCode' => '12345678',
+        'addressNumber' => '123',
+        'phone' => '11999999999'
+    ],
+    'remoteIp' => '203.0.113.1' // IP of the customer, not of your server
 ]);
 
 echo "Credit card updated for subscription: {$subscription->id}\n";
@@ -224,35 +233,30 @@ echo "Credit card updated for subscription: {$subscription->id}\n";
 ### Using Entity for Credit Card Update
 
 ```php
+use Leopaulo88\Asaas\Entities\Common\CreditCard;
 use Leopaulo88\Asaas\Entities\Subscription\SubscriptionUpdateCreditCard;
 
 $creditCardData = SubscriptionUpdateCreditCard::make()
-    ->holderName('Jane Smith')
-    ->number('5555555555554444')
-    ->expiryMonth('06')
-    ->expiryYear('2029')
-    ->ccv('456');
+    ->creditCard(
+        CreditCard::make()
+            ->holderName('Jane Smith')
+            ->number('5555555555554444')
+            ->expiryMonth('06')
+            ->expiryYear('2029')
+            ->ccv('456')
+    )
+    ->creditCardHolderInfo($holderInfo) // CreditCardHolderInfo or array
+    ->remoteIp('203.0.113.1');
 
 $subscription = Asaas::subscriptions()->updateCreditCard('sub_123456789', $creditCardData);
 ```
 
-### Update Credit Card with Holder Info
+### Using a Token
 
 ```php
 $subscription = Asaas::subscriptions()->updateCreditCard('sub_123456789', [
-    'holderName' => 'John Doe',
-    'number' => '4111111111111111',
-    'expiryMonth' => '12',
-    'expiryYear' => '2028',
-    'ccv' => '123',
-    'creditCardHolderInfo' => [
-        'name' => 'John Doe',
-        'email' => 'john@example.com',
-        'cpfCnpj' => '12345678901',
-        'postalCode' => '12345678',
-        'addressNumber' => '123',
-        'phone' => '11999999999'
-    ]
+    'creditCardToken' => $token->creditCardToken,
+    'remoteIp' => '203.0.113.1'
 ]);
 ```
 
@@ -264,7 +268,7 @@ $subscription = Asaas::subscriptions()->updateCreditCard('sub_123456789', [
 $payments = Asaas::subscriptions()->listPayments('sub_123456789');
 
 foreach ($payments->getData() as $payment) {
-    echo "Payment {$payment->id}: R$ {$payment->value} - {$payment->status->value}\n";
+    echo "Payment {$payment->id}: R$ {$payment->value} - {$payment->status}\n";
 }
 ```
 
@@ -280,16 +284,6 @@ $pendingPayments = Asaas::subscriptions()->listPayments('sub_123456789', [
 ]);
 ```
 
-### Payments with Date Range
-
-```php
-$payments = Asaas::subscriptions()->listPayments('sub_123456789', [
-    'paymentDate[ge]' => '2025-01-01',
-    'paymentDate[le]' => '2025-01-31',
-    'limit' => 20
-]);
-```
-
 ## Entity Reference
 
 ### SubscriptionCreate
@@ -298,21 +292,25 @@ Properties available for subscription creation:
 
 ```php
 public ?string $customer = null;
-public ?BillingType $billingType = null;
+public ?string $billingType = null;
 public ?float $value = null;
 public ?Carbon $nextDueDate = null;
 public ?Discount $discount = null;
 public ?Interest $interest = null;
 public ?Fine $fine = null;
-public ?SubscriptionCycle $cycle = null;
+public ?string $cycle = null;
 public ?string $description = null;
 public ?Carbon $endDate = null;
 public ?int $maxPayments = null;
 public ?string $externalReference = null;
 public ?array $split = null; // Split[]
+public ?Callback $callback = null;
+public ?string $pixAutomaticAuthorizationMode = null;
 public ?CreditCard $creditCard = null;
 public ?CreditCardHolderInfo $creditCardHolderInfo = null;
 public ?string $creditCardToken = null;
+public ?bool $authorizeOnly = null;
+public ?string $remoteIp = null;
 ```
 
 ### SubscriptionUpdate
@@ -320,21 +318,19 @@ public ?string $creditCardToken = null;
 Properties available for subscription updates:
 
 ```php
-public ?BillingType $billingType = null;
-public ?float $value = null;
+public ?string $billingType = null;
+public ?string $status = null;
 public ?Carbon $nextDueDate = null;
 public ?Discount $discount = null;
 public ?Interest $interest = null;
 public ?Fine $fine = null;
-public ?SubscriptionCycle $cycle = null;
+public ?string $cycle = null;
 public ?string $description = null;
 public ?Carbon $endDate = null;
-public ?int $maxPayments = null;
+public ?bool $updatePendingPayments = null;
 public ?string $externalReference = null;
 public ?array $split = null; // Split[]
-public ?CreditCard $creditCard = null;
-public ?CreditCardHolderInfo $creditCardHolderInfo = null;
-public ?string $creditCardToken = null;
+public ?Callback $callback = null;
 ```
 
 ### SubscriptionResponse
@@ -342,24 +338,26 @@ public ?string $creditCardToken = null;
 Response entity with complete subscription data:
 
 ```php
-public ?string $object;
-public ?string $id;
-public ?Carbon $dateCreated;
-public ?string $customer;
-public ?BillingType $billingType;
-public ?SubscriptionCycle $cycle;
-public ?float $value;
-public ?Carbon $nextDueDate;
-public ?string $description;
-public ?Carbon $endDate;
-public ?int $maxPayments;
-public ?SubscriptionStatus $status;
-public ?string $externalReference;
-public ?array $split; // Split[]
-public ?Discount $discount;
-public ?Interest $interest;
-public ?Fine $fine;
-public ?bool $deleted;
+public ?string $object = null;
+public ?string $id = null;
+public ?Carbon $dateCreated = null;
+public ?string $customer = null;
+public ?string $paymentLink = null;
+public ?string $billingType = null;
+public ?string $cycle = null;
+public ?float $value = null;
+public ?Carbon $nextDueDate = null;
+public ?Carbon $endDate = null;
+public ?string $description = null;
+public ?string $status = null;
+public ?Discount $discount = null;
+public ?Fine $fine = null;
+public ?Interest $interest = null;
+public ?bool $deleted = null;
+public ?int $maxPayments = null;
+public ?string $externalReference = null;
+public ?string $checkoutSession = null;
+public ?array $split = null; // Split[]
 ```
 
 ## Subscription Cycles
@@ -392,8 +390,8 @@ try {
     ]);
 } catch (BadRequestException $e) {
     echo "Validation error: " . $e->getMessage() . "\n";
-    foreach ($e->getErrors() as $field => $errors) {
-        echo "Field {$field}: " . implode(', ', $errors) . "\n";
+    foreach ($e->getData()['errors'] ?? [] as $error) {
+        echo "{$error['code']}: {$error['description']}\n";
     }
 } catch (NotFoundException $e) {
     echo "Subscription not found: " . $e->getMessage() . "\n";
@@ -469,7 +467,10 @@ $annualPlan = Asaas::subscriptions()->create([
 ```php
 class SubscriptionManager
 {
-    public function upgradeSubscription(string $subscriptionId, string $newPlan)
+    /**
+     * @param  array  $card  creditCardToken and remoteIp, required for credit card subscriptions
+     */
+    public function upgradeSubscription(string $subscriptionId, string $newPlan, array $card = [])
     {
         $planValues = [
             'basic' => 29.90,
@@ -481,21 +482,38 @@ class SubscriptionManager
             throw new InvalidArgumentException('Invalid plan');
         }
 
-        return Asaas::subscriptions()->update($subscriptionId, [
+        $current = Asaas::subscriptions()->find($subscriptionId);
+
+        if ($current->billingType === 'CREDIT_CARD' && empty($card['creditCardToken'])) {
+            throw new InvalidArgumentException('The new subscription needs a card token');
+        }
+
+        // The value cannot be updated, so replace the subscription.
+        // Nothing is copied automatically: also set split and maxPayments if you use them.
+        $subscription = Asaas::subscriptions()->create([
+            'customer' => $current->customer,
+            'billingType' => $current->billingType,
             'value' => $planValues[$newPlan],
+            'nextDueDate' => $current->nextDueDate,
+            'cycle' => $current->cycle,
+            'endDate' => $current->endDate,
+            'discount' => $current->discount,
+            'fine' => $current->fine,
+            'interest' => $current->interest,
             'description' => ucfirst($newPlan) . ' Plan',
-            'externalReference' => $newPlan . '_plan'
+            'externalReference' => $newPlan . '_plan',
+            ...$card
         ]);
+
+        Asaas::subscriptions()->remove($subscriptionId);
+
+        return $subscription;
     }
 
     public function pauseSubscription(string $subscriptionId)
     {
-        // In Asaas, you would typically update the next due date to a future date
-        $futureDate = Carbon::now()->addYear();
-        
         return Asaas::subscriptions()->update($subscriptionId, [
-            'nextDueDate' => $futureDate,
-            'description' => 'Subscription Paused'
+            'status' => 'INACTIVE'
         ]);
     }
 
@@ -510,7 +528,7 @@ class SubscriptionManager
             $report[] = [
                 'subscription_id' => $subscription->id,
                 'value' => $subscription->value,
-                'status' => $subscription->status->value,
+                'status' => $subscription->status,
                 'total_payments' => $payments->getTotalCount(),
                 'next_due_date' => $subscription->nextDueDate
             ];
