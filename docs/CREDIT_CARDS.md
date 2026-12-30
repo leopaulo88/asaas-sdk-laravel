@@ -11,6 +11,8 @@ The Credit Card Resource allows you to securely tokenize credit card information
 
 ## Tokenizing Credit Cards
 
+Asaas requires `creditCard`, `creditCardHolderInfo` and `remoteIp`.
+
 ### Basic Tokenization
 
 ```php
@@ -24,7 +26,16 @@ $token = Asaas::creditCards()->tokenize([
         'expiryMonth' => '12',
         'expiryYear' => '2028',
         'ccv' => '123'
-    ]
+    ],
+    'creditCardHolderInfo' => [
+        'name' => 'John Doe',
+        'email' => 'john@example.com',
+        'cpfCnpj' => '12345678901',
+        'postalCode' => '12345678',
+        'addressNumber' => '123',
+        'phone' => '11999999999'
+    ],
+    'remoteIp' => '203.0.113.1' // IP of the customer, not of your server
 ]);
 
 echo "Token: {$token->creditCardToken}\n";
@@ -45,38 +56,21 @@ $tokenRequest = CreditCardTokenCreate::make()
         'expiryMonth' => '06',
         'expiryYear' => '2029',
         'ccv' => '456'
-    ]);
+    ])
+    ->creditCardHolderInfo([
+        'name' => 'Jane Smith',
+        'email' => 'jane@example.com',
+        'cpfCnpj' => '98765432100',
+        'postalCode' => '12345678',
+        'addressNumber' => '123',
+        'phone' => '11999999999'
+    ])
+    ->remoteIp('203.0.113.1');
 
 $token = Asaas::creditCards()->tokenize($tokenRequest);
 ```
 
-### With Cardholder Information
-
-```php
-$token = Asaas::creditCards()->tokenize([
-    'customer' => 'cus_123456789',
-    'creditCard' => [
-        'holderName' => 'John Doe',
-        'number' => '4111111111111111',
-        'expiryMonth' => '12',
-        'expiryYear' => '2028',
-        'ccv' => '123'
-    ],
-    'creditCardHolderInfo' => [
-        'name' => 'John Doe',
-        'email' => 'john@example.com',
-        'cpfCnpj' => '12345678901',
-        'postalCode' => '12345678',
-        'addressNumber' => '123',
-        'addressComplement' => 'Apt 2B',
-        'phone' => '11999999999',
-        'mobilePhone' => '11888888888'
-    ],
-    'remoteIp' => '192.168.1.100'
-]);
-```
-
-### Complete Tokenization with All Data
+### Using Entities for the Card and Holder
 
 ```php
 use Leopaulo88\Asaas\Entities\Common\{CreditCard, CreditCardHolderInfo};
@@ -95,10 +89,6 @@ $holderInfo = CreditCardHolderInfo::make()
     ->postalCode('01234567')
     ->addressNumber('456')
     ->addressComplement('Suite 100')
-    ->province('Centro')
-    ->city('São Paulo')
-    ->state('SP')
-    ->country('Brasil')
     ->phone('1133334444')
     ->mobilePhone('11999998888');
 
@@ -125,7 +115,9 @@ $token = Asaas::creditCards()->tokenize([
         'expiryMonth' => '12',
         'expiryYear' => '2028',
         'ccv' => '123'
-    ]
+    ],
+    'creditCardHolderInfo' => $holderInfo,
+    'remoteIp' => $customerIp
 ]);
 
 // Then create payment using the token
@@ -135,6 +127,7 @@ $payment = Asaas::payments()->create([
     'value' => 150.00,
     'dueDate' => '2025-03-15',
     'creditCardToken' => $token->creditCardToken,
+    'remoteIp' => $customerIp,
     'description' => 'Payment with tokenized card'
 ]);
 ```
@@ -149,6 +142,7 @@ $subscription = Asaas::subscriptions()->create([
     'nextDueDate' => '2025-02-15',
     'cycle' => 'MONTHLY',
     'creditCardToken' => $token->creditCardToken,
+    'remoteIp' => $customerIp,
     'description' => 'Monthly subscription with tokenized card'
 ]);
 ```
@@ -189,10 +183,6 @@ public ?string $cpfCnpj = null;
 public ?string $postalCode = null;
 public ?string $addressNumber = null;
 public ?string $addressComplement = null;
-public ?string $province = null;
-public ?string $city = null;
-public ?string $state = null;
-public ?string $country = null;
 public ?string $phone = null;
 public ?string $mobilePhone = null;
 ```
@@ -202,9 +192,9 @@ public ?string $mobilePhone = null;
 Response from tokenization:
 
 ```php
-public ?string $creditCardNumber; // Masked number (e.g., "****1111")
-public ?CreditCardBrand $creditCardBrand; // VISA, MASTERCARD, AMEX, etc.
-public ?string $creditCardToken; // Token to use in payments
+public ?string $creditCardNumber = null;
+public ?string $creditCardBrand = null;
+public ?string $creditCardToken = null;
 ```
 
 ## Error Handling
@@ -221,13 +211,15 @@ try {
             'expiryMonth' => '13', // Invalid month
             'expiryYear' => '2020', // Expired year
             'ccv' => '12' // Invalid CCV
-        ]
+        ],
+        'creditCardHolderInfo' => $holderInfo,
+        'remoteIp' => $customerIp
     ]);
 } catch (BadRequestException $e) {
     echo "Card validation error: " . $e->getMessage() . "\n";
     
-    foreach ($e->getErrors() as $field => $errors) {
-        echo "Field {$field}: " . implode(', ', $errors) . "\n";
+    foreach ($e->getData()['errors'] ?? [] as $error) {
+        echo "{$error['code']}: {$error['description']}\n";
     }
 } catch (UnauthorizedException $e) {
     echo "Authentication error: " . $e->getMessage() . "\n";
@@ -250,7 +242,9 @@ $token = Asaas::withApiKey($tenant->asaas_api_key)
             'expiryMonth' => '12',
             'expiryYear' => '2028',
             'ccv' => '123'
-        ]
+        ],
+        'creditCardHolderInfo' => $holderInfo,
+        'remoteIp' => $customerIp
     ]);
 
 // Use production API key for tokenization
@@ -286,6 +280,8 @@ class PaymentController extends Controller
                     'name' => $request->customer_data['name'],
                     'email' => $request->customer_data['email'],
                     'cpfCnpj' => $request->customer_data['cpfCnpj'],
+                    'postalCode' => $request->customer_data['postalCode'],
+                    'addressNumber' => $request->customer_data['addressNumber'],
                     'phone' => $request->customer_data['phone']
                 ],
                 'remoteIp' => $request->ip()
@@ -298,6 +294,7 @@ class PaymentController extends Controller
                 'value' => $request->amount,
                 'dueDate' => now()->addDays(7)->format('Y-m-d'),
                 'creditCardToken' => $token->creditCardToken,
+                'remoteIp' => $request->ip(),
                 'description' => $request->description,
                 'externalReference' => "order_{$request->order_id}"
             ]);
@@ -308,7 +305,7 @@ class PaymentController extends Controller
                 'customer_id' => $customer->id,
                 'asaas_payment_id' => $payment->id,
                 'amount' => $request->amount,
-                'status' => $payment->status->value
+                'status' => $payment->status
             ]);
             
             DB::commit();
@@ -316,7 +313,7 @@ class PaymentController extends Controller
             return response()->json([
                 'success' => true,
                 'payment_id' => $payment->id,
-                'status' => $payment->status->value
+                'status' => $payment->status
             ]);
             
         } catch (BadRequestException $e) {
@@ -324,7 +321,7 @@ class PaymentController extends Controller
             return response()->json([
                 'success' => false,
                 'message' => 'Payment validation failed',
-                'errors' => $e->getErrors()
+                'errors' => $e->getData()['errors'] ?? []
             ], 400);
             
         } catch (Exception $e) {

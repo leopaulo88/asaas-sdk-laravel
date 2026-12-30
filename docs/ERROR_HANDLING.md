@@ -16,7 +16,9 @@ This guide covers comprehensive error handling strategies when using the Asaas S
 The SDK provides specific exception classes for different error scenarios:
 
 ### AsaasException (Base)
-Base exception for all Asaas API errors.
+Base exception for all Asaas API errors. `getData()` returns the response body, where `errors` is a list of `code` and `description`.
+
+Connection failures, such as timeouts, are not API errors: they throw Laravel's `Illuminate\Http\Client\ConnectionException`.
 
 ```php
 use Leopaulo88\Asaas\Exceptions\AsaasException;
@@ -26,7 +28,7 @@ try {
 } catch (AsaasException $e) {
     echo "API Error: " . $e->getMessage();
     echo "HTTP Status: " . $e->getCode();
-    echo "Response Body: " . json_encode($e->getResponseBody());
+    echo "Response Body: " . json_encode($e->getData());
 }
 ```
 
@@ -45,10 +47,9 @@ try {
 } catch (BadRequestException $e) {
     echo "Validation failed: " . $e->getMessage();
     
-    // Get detailed field errors
-    $errors = $e->getErrors();
-    foreach ($errors as $field => $messages) {
-        echo "Field '{$field}': " . implode(', ', $messages) . "\n";
+    // Get each error
+    foreach ($e->getData()['errors'] ?? [] as $error) {
+        echo "{$error['code']}: {$error['description']}\n";
     }
 }
 ```
@@ -88,27 +89,27 @@ try {
 ```
 
 ### InvalidApiKeyException
-Specific exception for API key issues.
+Thrown before any request when no API key is configured. A key that Asaas rejects throws `UnauthorizedException`.
 
 ```php
 use Leopaulo88\Asaas\Exceptions\InvalidApiKeyException;
 
 try {
-    $account = Asaas::accounts()->info();
+    $customers = Asaas::customers()->list();
 } catch (InvalidApiKeyException $e) {
-    echo "Invalid API key: " . $e->getMessage();
+    echo "Missing API key: " . $e->getMessage();
     // Handle configuration issues
 }
 ```
 
 ### InvalidEnvironmentException
-Environment configuration errors.
+Environment configuration errors. The [sandbox actions](SANDBOX.md) also throw it when called outside the sandbox.
 
 ```php
 use Leopaulo88\Asaas\Exceptions\InvalidEnvironmentException;
 
 try {
-    $client = new AsaasClient('api_key', 'invalid_env');
+    $customers = Asaas::withApiKey('api_key', 'invalid_env')->customers()->list();
 } catch (InvalidEnvironmentException $e) {
     echo "Invalid environment: " . $e->getMessage();
     // Handle configuration errors
@@ -136,7 +137,7 @@ function createPayment(array $data): ?PaymentResponse
         // Handle validation errors
         Log::warning('Payment validation failed', [
             'data' => $data,
-            'errors' => $e->getErrors()
+            'errors' => $e->getData()['errors'] ?? []
         ]);
         return null;
         
@@ -181,7 +182,7 @@ class AsaasErrorHandler
         ];
         
         if ($e instanceof BadRequestException) {
-            $response['errors'] = $e->getErrors();
+            $response['errors'] = $e->getData()['errors'] ?? [];
             $response['user_message'] = 'Please check your input data';
         } elseif ($e instanceof UnauthorizedException) {
             $response['user_message'] = 'Authentication failed';
@@ -278,14 +279,7 @@ class PaymentService
     
     private function formatValidationErrors(BadRequestException $e): string
     {
-        $errors = $e->getErrors();
-        $messages = [];
-        
-        foreach ($errors as $field => $fieldErrors) {
-            $messages[] = ucfirst($field) . ': ' . implode(', ', $fieldErrors);
-        }
-        
-        return implode('; ', $messages);
+        return implode('; ', array_column($e->getData()['errors'] ?? [], 'description'));
     }
 }
 
@@ -524,7 +518,7 @@ class AsaasLogger
             ];
             
             if ($error instanceof BadRequestException) {
-                $logData['validation_errors'] = $error->getErrors();
+                $logData['validation_errors'] = $error->getData()['errors'] ?? [];
             }
             
             Log::error('Asaas API call failed', $logData);
@@ -592,9 +586,10 @@ class AsaasMetrics
 ```php
 class ProductionAsaasService
 {
-    public function __construct(
-        private bool $isProduction = null
-    ) {
+    private bool $isProduction;
+
+    public function __construct()
+    {
         $this->isProduction = app()->environment('production');
     }
     
@@ -606,7 +601,7 @@ class ProductionAsaasService
             return [
                 'success' => true,
                 'payment_id' => $payment->id,
-                'status' => $payment->status->value
+                'status' => $payment->status
             ];
             
         } catch (BadRequestException $e) {
@@ -617,7 +612,7 @@ class ProductionAsaasService
             
             // Include detailed errors only in non-production
             if (!$this->isProduction) {
-                $response['errors'] = $e->getErrors();
+                $response['errors'] = $e->getData()['errors'] ?? [];
                 $response['debug_message'] = $e->getMessage();
             }
             
@@ -653,7 +648,7 @@ class AsaasHealthMonitor
         
         try {
             $start = microtime(true);
-            Asaas::accounts()->info();
+            Asaas::myAccount()->status();
             $responseTime = (microtime(true) - $start) * 1000;
             
             $metrics['checks']['api_connectivity'] = [
@@ -770,12 +765,12 @@ class UserFriendlyErrorHandler
     
     private function getValidationMessage(BadRequestException $e): string
     {
-        $errors = $e->getErrors();
-        
-        // Return specific message for known fields
-        foreach (array_keys($errors) as $field) {
-            if (isset($this->errorMessages[BadRequestException::class][$field])) {
-                return $this->errorMessages[BadRequestException::class][$field];
+        // Asaas identifies each error by a code that usually contains the field name
+        foreach (array_column($e->getData()['errors'] ?? [], 'code') as $code) {
+            foreach ($this->errorMessages[BadRequestException::class] as $field => $message) {
+                if ($field !== 'default' && str_contains(strtolower($code), strtolower($field))) {
+                    return $message;
+                }
             }
         }
         

@@ -54,6 +54,32 @@ echo "Payload: {$pixQrCode->payload}\n";
 echo "Expiration Date: {$pixQrCode->expirationDate}\n";
 ```
 
+### Pix Automático Payment
+
+Send `pixAutomaticAuthorizationId` to charge an active authorization. See [Pix Automático](PIX_AUTOMATIC.md).
+
+```php
+$payment = Asaas::payments()->create([
+    'customer' => 'cus_123456789',
+    'billingType' => 'PIX',
+    'value' => 100.00,
+    'dueDate' => '2027-03-15',
+    'pixAutomaticAuthorizationId' => '89060430-aceb-447c-a981-07ee15daf00c'
+]);
+```
+
+### Get Bank Slip Identification Field
+
+Available for `BOLETO` and `UNDEFINED` payments. Retrieve it again if the value or due date changes.
+
+```php
+$bankSlip = Asaas::payments()->identificationField('pay_123456789');
+
+echo "Linha digitável: {$bankSlip->identificationField}\n";
+echo "Nosso número: {$bankSlip->nossoNumero}\n";
+echo "Bar code: {$bankSlip->barCode}\n";
+```
+
 ### Using Entity
 
 ```php
@@ -101,8 +127,7 @@ $payment = Asaas::payments()->create([
         'type' => 'FIXED'
     ],
     'interest' => [
-        'value' => 1.0,
-        'type' => 'PERCENTAGE'
+        'value' => 1.0 // percentage per month
     ]
 ]);
 ```
@@ -115,7 +140,7 @@ $payment = Asaas::payments()->create([
 $payments = Asaas::payments()->list();
 
 foreach ($payments->getData() as $payment) {
-    echo "Payment {$payment->id}: {$payment->value} - {$payment->status->value}\n";
+    echo "Payment {$payment->id}: {$payment->value} - {$payment->status}\n";
 }
 ```
 
@@ -130,7 +155,6 @@ $payments = Asaas::payments()->list([
     'paymentDate[ge]' => '2025-01-01',
     'paymentDate[le]' => '2025-12-31',
     'dueDate[ge]' => '2025-02-01',
-    'value[ge]' => 100.00,
     'limit' => 50,
     'offset' => 0
 ]);
@@ -154,7 +178,7 @@ $payment = Asaas::payments()->find('pay_123456789');
 echo "Payment: {$payment->id}\n";
 echo "Customer: {$payment->customer}\n";
 echo "Value: R$ {$payment->value}\n";
-echo "Status: {$payment->status->value}\n";
+echo "Status: {$payment->status}\n";
 echo "Due Date: {$payment->dueDate}\n";
 ```
 
@@ -186,7 +210,7 @@ $payment = Asaas::payments()->update('pay_123456789', $updateData);
 ## Deleting Payments
 
 ```php
-$result = Asaas::payments()->delete('pay_123456789');
+$result = Asaas::payments()->remove('pay_123456789');
 
 if ($result->deleted) {
     echo "Payment {$result->id} was successfully deleted\n";
@@ -199,7 +223,7 @@ if ($result->deleted) {
 $payment = Asaas::payments()->restore('pay_123456789');
 
 echo "Payment restored: {$payment->id}\n";
-echo "Status: {$payment->status->value}\n";
+echo "Status: {$payment->status}\n";
 ```
 
 ## Credit Card Payments
@@ -208,38 +232,13 @@ echo "Status: {$payment->status->value}\n";
 
 ```php
 $payment = Asaas::payments()->payWithCreditCard('pay_123456789', [
-    'holderName' => 'John Doe',
-    'number' => '4111111111111111',
-    'expiryMonth' => '12',
-    'expiryYear' => '2028',
-    'ccv' => '123'
-]);
-```
-
-### Pay with Credit Card Entity
-
-```php
-use Leopaulo88\Asaas\Entities\Payment\PaymentCreditCard;
-
-$creditCard = PaymentCreditCard::make()
-    ->holderName('John Doe')
-    ->number('4111111111111111')
-    ->expiryMonth('12')
-    ->expiryYear('2028')
-    ->ccv('123');
-
-$payment = Asaas::payments()->payWithCreditCard('pay_123456789', $creditCard);
-```
-
-### Pay with Credit Card Holder Info
-
-```php
-$payment = Asaas::payments()->payWithCreditCard('pay_123456789', [
-    'holderName' => 'John Doe',
-    'number' => '4111111111111111',
-    'expiryMonth' => '12',
-    'expiryYear' => '2028',
-    'ccv' => '123',
+    'creditCard' => [
+        'holderName' => 'John Doe',
+        'number' => '4111111111111111',
+        'expiryMonth' => '12',
+        'expiryYear' => '2028',
+        'ccv' => '123'
+    ],
     'creditCardHolderInfo' => [
         'name' => 'John Doe',
         'email' => 'john@example.com',
@@ -251,13 +250,50 @@ $payment = Asaas::payments()->payWithCreditCard('pay_123456789', [
 ]);
 ```
 
+### Pay with Credit Card Entity
+
+```php
+use Leopaulo88\Asaas\Entities\Common\CreditCard;
+use Leopaulo88\Asaas\Entities\Common\CreditCardHolderInfo;
+use Leopaulo88\Asaas\Entities\Payment\PaymentCreditCard;
+
+$creditCard = PaymentCreditCard::make()
+    ->creditCard(
+        CreditCard::make()
+            ->holderName('John Doe')
+            ->number('4111111111111111')
+            ->expiryMonth('12')
+            ->expiryYear('2028')
+            ->ccv('123')
+    )
+    ->creditCardHolderInfo(
+        CreditCardHolderInfo::make()
+            ->name('John Doe')
+            ->email('john@example.com')
+            ->cpfCnpj('12345678901')
+            ->postalCode('12345678')
+            ->addressNumber('123')
+            ->phone('11999999999')
+    );
+
+$payment = Asaas::payments()->payWithCreditCard('pay_123456789', $creditCard);
+```
+
+### Pay with Credit Card Token
+
+```php
+$payment = Asaas::payments()->payWithCreditCard('pay_123456789', [
+    'creditCardToken' => $token->creditCardToken
+]);
+```
+
 ## Capturing Authorized Payments
 
 ```php
 $payment = Asaas::payments()->captureAuthorizedPayment('pay_123456789');
 
 echo "Payment captured: {$payment->id}\n";
-echo "New status: {$payment->status->value}\n";
+echo "New status: {$payment->status}\n";
 ```
 
 ## Payment Information
@@ -267,9 +303,10 @@ echo "New status: {$payment->status->value}\n";
 ```php
 $billingInfo = Asaas::payments()->billingInfo('pay_123456789');
 
-echo "Customer Email: {$billingInfo->email}\n";
-echo "Customer Phone: {$billingInfo->phone}\n";
-echo "Customer Name: {$billingInfo->name}\n";
+// Only the data of the available payment methods is filled in
+echo "Pix payload: {$billingInfo->pix?->payload}\n";
+echo "Card brand: {$billingInfo->creditCard?->creditCardBrand}\n";
+echo "Linha digitável: {$billingInfo->bankSlip?->identificationField}\n";
 ```
 
 ### Get Payment Status
@@ -278,7 +315,6 @@ echo "Customer Name: {$billingInfo->name}\n";
 $status = Asaas::payments()->status('pay_123456789');
 
 echo "Status: {$status->status}\n";
-echo "Nostro Number: {$status->nostroNumber}\n";
 ```
 
 ## Refunds
@@ -301,6 +337,34 @@ $payment = Asaas::payments()->refund('pay_123456789', [
 ]);
 ```
 
+### Bank Slip Refund
+
+Refunding a paid bank slip depends on the customer. Send them the returned link, where they fill in their bank details:
+
+```php
+$refund = Asaas::payments()->refundBankSlip('pay_123456789');
+
+echo "Send to the customer: {$refund->requestUrl}\n";
+```
+
+The amount has not been refunded at this point.
+
+### List Refunds
+
+```php
+use Leopaulo88\Asaas\Entities\Common\Refund;
+
+$refunds = Asaas::payments()->refunds('pay_123456789');
+
+foreach ($refunds->getDataAs(Refund::class) as $refund) {
+    echo "{$refund->value}: {$refund->status}\n";
+}
+```
+
+A refund is only complete when its status is `DONE`. Asaas does not send an object type for these items, so `getData()` returns arrays; use `getDataAs()` to get entities.
+
+To simulate the result of a refund in the sandbox, see [Sandbox](SANDBOX.md).
+
 ## Entity Reference
 
 ### PaymentCreate
@@ -309,22 +373,28 @@ Properties available for payment creation:
 
 ```php
 public ?string $customer = null;
-public ?BillingType $billingType = null;
+public ?string $billingType = null;
 public ?float $value = null;
-public ?string $dueDate = null;
+public ?Carbon $dueDate = null;
 public ?string $description = null;
+public ?int $daysAfterDueDateToRegistrationCancellation = null;
+public ?string $externalReference = null;
 public ?int $installmentCount = null;
+public ?float $totalValue = null;
 public ?float $installmentValue = null;
 public ?Discount $discount = null;
 public ?Interest $interest = null;
 public ?Fine $fine = null;
 public ?bool $postalService = null;
 public ?array $split = null; // Split[]
+public ?Callback $callback = null;
 public ?CreditCard $creditCard = null;
 public ?CreditCardHolderInfo $creditCardHolderInfo = null;
 public ?string $creditCardToken = null;
-public ?string $externalReference = null;
-public ?Callback $callback = null;
+public ?bool $authorizeOnly = null;
+public ?string $remoteIp = null;
+public ?string $softDescriptorText = null;
+public ?string $pixAutomaticAuthorizationId = null;
 ```
 
 ### PaymentUpdate
@@ -332,20 +402,25 @@ public ?Callback $callback = null;
 Properties available for payment updates:
 
 ```php
+public ?string $billingType = null;
 public ?float $value = null;
 public ?string $dueDate = null;
 public ?string $description = null;
+public ?int $daysAfterDueDateToRegistrationCancellation = null;
+public ?string $externalReference = null;
 public ?Discount $discount = null;
 public ?Interest $interest = null;
 public ?Fine $fine = null;
-public ?string $externalReference = null;
+public ?bool $postalService = null;
+public ?array $split = null; // Split[]
+public ?Callback $callback = null;
 ```
 
 ### Pix
 ```php
-public ?string $encodedImage;
-public ?string $payload;
-public ?string $expirationDate;
+public ?string $encodedImage = null;
+public ?string $payload = null;
+public ?Carbon $expirationDate = null;
 ```
 
 ### PaymentResponse
@@ -353,43 +428,50 @@ public ?string $expirationDate;
 Response entity with complete payment data:
 
 ```php
-public ?string $object;
-public ?string $id;
-public ?Carbon $dateCreated;
-public ?string $customer;
-public ?string $subscription;
-public ?string $installment;
-public ?PaymentStatus $status;
-public ?float $value;
-public ?float $netValue;
-public ?float $originalValue;
-public ?float $interestValue;
-public ?string $description;
-public ?BillingType $billingType;
-public ?bool $confirmedDate;
-public ?string $pixTransaction;
-public ?string $originalDueDate;
-public ?string $paymentDate;
-public ?string $clientPaymentDate;
-public ?string $installmentNumber;
-public ?string $creditDate;
-public ?string $estimatedCreditDate;
-public ?string $invoiceUrl;
-public ?string $bankSlipUrl;
-public ?string $transactionReceiptUrl;
-public ?string $invoiceNumber;
-public ?string $externalReference;
-public ?bool $deleted;
-public ?bool $anticipated;
-public ?bool $anticipable;
-public ?CreditCard $creditCard;
-public ?Discount $discount;
-public ?Fine $fine;
-public ?Interest $interest;
-public ?bool $postalService;
-public ?array $split; // Split[]
-public ?Chargeback $chargeback;
-public ?array $refunds; // Refund[]
+public ?string $object = null;
+public ?string $id = null;
+public ?Carbon $dateCreated = null;
+public ?string $customer = null;
+public ?string $subscription = null;
+public ?string $installment = null;
+public ?string $checkoutSession = null;
+public ?string $paymentLink = null;
+public ?float $value = null;
+public ?float $netValue = null;
+public ?float $originalValue = null;
+public ?float $interestValue = null;
+public ?string $description = null;
+public ?string $billingType = null;
+public ?CreditCardTokenResponse $creditCard = null;
+public ?bool $canBePaidAfterDueDate = null;
+public ?string $pixTransaction = null;
+public ?string $pixQrCodeId = null;
+public ?string $status = null;
+public ?Carbon $dueDate = null;
+public ?Carbon $originalDueDate = null;
+public ?Carbon $paymentDate = null;
+public ?Carbon $clientPaymentDate = null;
+public ?int $installmentNumber = null;
+public ?string $invoiceUrl = null;
+public ?string $invoiceNumber = null;
+public ?string $externalReference = null;
+public ?bool $deleted = null;
+public ?bool $anticipated = null;
+public ?bool $anticipable = null;
+public ?Carbon $creditDate = null;
+public ?Carbon $estimatedCreditDate = null;
+public ?string $transactionReceiptUrl = null;
+public ?string $nossoNumero = null;
+public ?string $bankSlipUrl = null;
+public ?Discount $discount = null;
+public ?Fine $fine = null;
+public ?Interest $interest = null;
+public ?array $split = null; // Split[]
+public ?bool $postalService = null;
+public ?int $daysAfterDueDateToRegistrationCancellation = null;
+public ?Chargeback $chargeback = null;
+public ?Escrow $escrow = null;
+public ?array $refunds = null; // Refund[]
 ```
 
 ## Billing Types
@@ -430,8 +512,8 @@ try {
     ]);
 } catch (BadRequestException $e) {
     echo "Validation error: " . $e->getMessage() . "\n";
-    foreach ($e->getErrors() as $field => $errors) {
-        echo "Field {$field}: " . implode(', ', $errors) . "\n";
+    foreach ($e->getData()['errors'] ?? [] as $error) {
+        echo "{$error['code']}: {$error['description']}\n";
     }
 } catch (NotFoundException $e) {
     echo "Payment not found: " . $e->getMessage() . "\n";
@@ -462,6 +544,8 @@ $payment = Asaas::withApiKey('production_key', 'production')
 ### Creating Recurring Payment Structure
 
 ```php
+use Carbon\Carbon;
+
 // Create customer first
 $customer = Asaas::customers()->create([
     'name' => 'Monthly Subscriber',

@@ -40,6 +40,9 @@ class PaymentCreate extends BaseEntity
         public ?bool $authorizeOnly = null,
         public ?string $remoteIp = null,
         public ?string $softDescriptorText = null,
+
+        /** Links a PIX charge to an active Pix Automático authorization */
+        public ?string $pixAutomaticAuthorizationId = null,
     ) {}
 
     public function customer(string $customer): self
@@ -231,6 +234,16 @@ class PaymentCreate extends BaseEntity
     public function softDescriptorText(string $softDescriptorText): self
     {
         $this->softDescriptorText = $softDescriptorText;
+
+        return $this;
+    }
+
+    /**
+     * Link a PIX charge to an active Pix Automático authorization.
+     */
+    public function pixAutomaticAuthorizationId(string $pixAutomaticAuthorizationId): self
+    {
+        $this->pixAutomaticAuthorizationId = $pixAutomaticAuthorizationId;
 
         return $this;
     }

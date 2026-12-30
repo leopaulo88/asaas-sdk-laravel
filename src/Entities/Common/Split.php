@@ -16,7 +16,8 @@ class Split extends BaseEntity
         public ?string $cancellationReason = null,
         public ?string $status = null,
         public ?string $externalReference = null,
-        public ?string $description = null
+        public ?string $description = null,
+        public ?int $installmentNumber = null
     ) {}
 
     public function walletId(string $walletId): self
@@ -57,6 +58,16 @@ class Split extends BaseEntity
     public function description(string $description): self
     {
         $this->description = $description;
+
+        return $this;
+    }
+
+    /**
+     * Installments only. The installment this split applies to; cannot be combined with totalFixedValue.
+     */
+    public function installmentNumber(int $installmentNumber): self
+    {
+        $this->installmentNumber = $installmentNumber;
 
         return $this;
     }

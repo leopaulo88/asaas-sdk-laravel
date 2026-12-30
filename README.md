@@ -11,6 +11,7 @@ A comprehensive Laravel SDK for integrating with the Asaas payment platform. Thi
 - 🎯 **Complete API Coverage** - Support for all major Asaas API endpoints
 - 🔄 **Webhook Management** - Full webhook configuration and event handling
 - 💳 **Payment Processing** - PIX, Boleto, Credit Card payments with installments
+- 🔁 **Pix Automático** - Recurring Pix authorizations, payment instructions and retries
 - 📅 **Subscription Management** - Recurring payment subscriptions
 - 💸 **Transfer Operations** - PIX and TED transfers between accounts
 - 👥 **Customer Management** - Complete customer lifecycle management
@@ -32,7 +33,7 @@ composer require leopaulo88/asaas-sdk-laravel
 Publish the configuration file:
 
 ```bash
-php artisan vendor:publish --tag="asaas-config"
+php artisan vendor:publish --tag="asaas-sdk-laravel-config"
 ```
 
 Add your Asaas credentials to your `.env` file:
@@ -128,10 +129,37 @@ $payment = Asaas::payments()->create($data);
 $payment = Asaas::payments()->find($paymentId);
 
 // Process refunds
-$refund = Asaas::payments()->refund($paymentId, $amount);
+$payment = Asaas::payments()->refund($paymentId, ['value' => 50.00]);
 
 // Capture authorized payments
-$payment = Asaas::payments()->capture($paymentId);
+$payment = Asaas::payments()->captureAuthorizedPayment($paymentId);
+```
+
+### Pix Automático
+```php
+// Create an authorization and show its QR Code to the customer
+$authorization = Asaas::pixAutomatic()->createAuthorization($data);
+
+// Charge an active authorization
+$payment = Asaas::payments()->create([
+    'customer' => $customerId,
+    'billingType' => 'PIX',
+    'value' => 100.00,
+    'dueDate' => '2027-03-15',
+    'pixAutomaticAuthorizationId' => $authorization->id
+]);
+
+// Retry a refused payment instruction
+$retry = Asaas::pixAutomatic()->retryPaymentInstruction($instructionId, ['dueDate' => '2027-03-18']);
+```
+
+### Sandbox Simulations
+```php
+// Only available in the sandbox environment
+Asaas::sandbox()->confirmPayment($paymentId);
+Asaas::sandbox()->forceOverdue($paymentId);
+Asaas::sandbox()->confirmRefund($paymentId);
+Asaas::sandbox()->failRefund($paymentId);
 ```
 
 ### Transfer Operations
@@ -153,7 +181,8 @@ $transfer = Asaas::transfers()->create([
         'ownerName' => 'John Doe',
         'cpfCnpj' => '12345678901',
         'agency' => '1234',
-        'account' => '56789-0'
+        'account' => '56789',
+        'accountDigit' => '0'
     ],
     'operationType' => 'TED'
 ]);
@@ -176,8 +205,11 @@ Asaas::webhooks()->remove($webhookId);
 
 ### Account Operations
 ```php
-// Get account information
-$account = Asaas::accounts()->info();
+// Get the approval status of your account
+$status = Asaas::myAccount()->status();
+
+// Find a sub-account
+$account = Asaas::accounts()->find($accountId);
 
 // Create sub-account with webhooks
 $account = Asaas::accounts()->create([
@@ -199,7 +231,16 @@ $token = Asaas::creditCards()->tokenize([
         'expiryMonth' => '12',
         'expiryYear' => '2028',
         'ccv' => '123'
-    ]
+    ],
+    'creditCardHolderInfo' => [
+        'name' => 'John Doe',
+        'email' => 'john@example.com',
+        'cpfCnpj' => '12345678901',
+        'postalCode' => '12345678',
+        'addressNumber' => '123',
+        'phone' => '11999999999'
+    ],
+    'remoteIp' => $customerIp
 ]);
 
 // Use token in payments
@@ -207,7 +248,9 @@ $payment = Asaas::payments()->create([
     'customer' => $customerId,
     'billingType' => 'CREDIT_CARD',
     'value' => 150.00,
-    'creditCardToken' => $token->creditCardToken
+    'dueDate' => '2025-02-15',
+    'creditCardToken' => $token->creditCardToken,
+    'remoteIp' => $customerIp
 ]);
 ```
 
@@ -228,7 +271,8 @@ $splitStats = Asaas::finance()->splitStatistics();
 The SDK supports both array-based and entity-based approaches for type safety and better IDE support:
 
 ```php
-use Leopaulo88\Asaas\Entities\Payment\PaymentCreate;use Leopaulo88\Asaas\Entities\Webhook\WebhookCreate;
+use Leopaulo88\Asaas\Entities\Payment\PaymentCreate;
+use Leopaulo88\Asaas\Entities\Webhook\WebhookCreate;
 
 // Using entities with fluent interface
 $payment = PaymentCreate::make()
@@ -323,9 +367,8 @@ try {
     $payment = Asaas::payments()->create($data);
 } catch (BadRequestException $e) {
     // Validation errors
-    $errors = $e->getErrors();
-    foreach ($errors as $field => $messages) {
-        echo "Field {$field}: " . implode(', ', $messages);
+    foreach ($e->getData()['errors'] ?? [] as $error) {
+        echo "{$error['code']}: {$error['description']}";
     }
 } catch (UnauthorizedException $e) {
     // Invalid API key
@@ -350,11 +393,13 @@ Comprehensive documentation is available in the `docs/` directory:
 
 - [Customer Management](docs/CUSTOMERS.md)
 - [Payment Processing](docs/PAYMENTS.md)
+- [Pix Automático](docs/PIX_AUTOMATIC.md)
 - [Subscription Management](docs/SUBSCRIPTIONS.md)
 - [Transfer Operations](docs/TRANSFERS.md)
 - [Webhook Configuration](docs/WEBHOOKS.md)
 - [Account Management](docs/ACCOUNTS.md)
 - [Credit Card Tokenization](docs/CREDIT_CARDS.md)
+- [Sandbox Simulations](docs/SANDBOX.md)
 - [Entity Reference](docs/ENTITIES.md)
 - [Error Handling](docs/ERROR_HANDLING.md)
 

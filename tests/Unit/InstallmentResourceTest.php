@@ -3,6 +3,7 @@
 use Illuminate\Support\Facades\Http;
 use Leopaulo88\Asaas\Entities\Common\Deleted;
 use Leopaulo88\Asaas\Entities\Common\Split;
+use Leopaulo88\Asaas\Entities\Installment\InstallmentCreate;
 use Leopaulo88\Asaas\Entities\Installment\InstallmentResponse;
 use Leopaulo88\Asaas\Entities\List\ListResponse;
 use Leopaulo88\Asaas\Resources\InstallmentResource;
@@ -299,6 +300,10 @@ it('can update splits with Split entity input', function () {
         ->and($result[0])->toBeInstanceOf(Split::class)
         ->and($result[0]->walletId)->toBe('wallet_123')
         ->and($result[0]->fixedValue)->toBe(30.00);
+
+    Http::assertSent(fn ($request) => $request->method() === 'PUT'
+        && $request->url() === 'https://sandbox.asaas.com/api/v3/installments/ins_123456789/splits'
+        && $request->data() == ['splits' => [['walletId' => 'wallet_123', 'fixedValue' => 30.00]]]);
 });
 
 it('can handle empty splits response', function () {
@@ -382,3 +387,57 @@ it('handles network errors', function () {
     expect(fn () => $this->resource->find('ins_123'))
         ->toThrow(Exception::class, 'Network error');
 });
+
+it('sends split and externalReference with the names the installment endpoint expects', function (array|InstallmentCreate $installment) {
+    Http::fake([
+        'https://sandbox.asaas.com/api/v3/installments' => Http::response(['object' => 'installment', 'id' => 'ins_123']),
+    ]);
+
+    $this->resource->create($installment);
+
+    Http::assertSent(fn ($request) => $request->method() === 'POST' && $request->data() == [
+        'installmentCount' => 3,
+        'splits' => [['walletId' => 'wal_1', 'fixedValue' => 10.5]],
+        'paymentExternalReference' => 'order_1',
+    ]);
+})->with([
+    'array with SDK names' => fn () => [
+        'installmentCount' => 3,
+        'split' => [['walletId' => 'wal_1', 'fixedValue' => 10.5]],
+        'externalReference' => 'order_1',
+    ],
+    'array with API names' => fn () => [
+        'installmentCount' => 3,
+        'splits' => [['walletId' => 'wal_1', 'fixedValue' => 10.5]],
+        'paymentExternalReference' => 'order_1',
+    ],
+    'entity' => fn () => InstallmentCreate::make()
+        ->installmentCount(3)
+        ->split([Split::make()->walletId('wal_1')->fixedValue(10.5)])
+        ->externalReference('order_1'),
+]);
+
+it('does not send split and externalReference when they are empty', function () {
+    expect(InstallmentCreate::make()->installmentCount(3)->toArray())->toBe(['installmentCount' => 3]);
+});
+
+it('links a split to a specific installment', function (array|Split $split) {
+    Http::preventStrayRequests();
+    Http::fake([
+        'https://sandbox.asaas.com/api/v3/installments/ins_123/splits' => Http::response(['splits' => [['walletId' => 'wal_1', 'fixedValue' => 10.5, 'installmentNumber' => 2]]]),
+        'https://sandbox.asaas.com/api/v3/installments' => Http::response(['object' => 'installment', 'id' => 'ins_123']),
+    ]);
+
+    $result = $this->resource->updateSplits('ins_123', [$split]);
+    $this->resource->create(['installmentCount' => 3, 'split' => [$split]]);
+
+    expect($result[0]->installmentNumber)->toBe(2);
+
+    Http::assertSentCount(2);
+    Http::assertNotSent(fn ($request) => $request->data()['splits'] != [
+        ['walletId' => 'wal_1', 'fixedValue' => 10.5, 'installmentNumber' => 2],
+    ]);
+})->with([
+    'array' => fn () => ['walletId' => 'wal_1', 'fixedValue' => 10.5, 'installmentNumber' => 2],
+    'entity' => fn () => Split::make()->walletId('wal_1')->fixedValue(10.5)->installmentNumber(2),
+]);

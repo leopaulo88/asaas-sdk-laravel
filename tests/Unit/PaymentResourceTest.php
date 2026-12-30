@@ -1,8 +1,12 @@
 <?php
 
 use Illuminate\Support\Facades\Http;
+use Leopaulo88\Asaas\Entities\Common\BankSlip;
 use Leopaulo88\Asaas\Entities\Common\Deleted;
+use Leopaulo88\Asaas\Entities\Common\Refund;
+use Leopaulo88\Asaas\Entities\Common\RefundedSplit;
 use Leopaulo88\Asaas\Entities\List\ListResponse;
+use Leopaulo88\Asaas\Entities\Payment\BankSlipRefundResponse;
 use Leopaulo88\Asaas\Entities\Payment\BillingInfoResponse;
 use Leopaulo88\Asaas\Entities\Payment\PaymentCreate;
 use Leopaulo88\Asaas\Entities\Payment\PaymentCreditCard;
@@ -502,6 +506,110 @@ describe('PaymentResource', function () {
                 return $request->method() === 'GET'
                     && $request->url() === "https://sandbox.asaas.com/api/v3/payments/{$paymentId}/billingInfo";
             });
+        });
+
+    });
+
+    describe('pixAutomaticAuthorizationId field', function () {
+
+        it('should send the authorization when creating a payment', function (array|PaymentCreate $payment) {
+            Http::fake([
+                'https://sandbox.asaas.com/api/v3/payments' => Http::response(['object' => 'payment', 'id' => 'pay_123']),
+            ]);
+
+            $this->paymentResource->create($payment);
+
+            Http::assertSent(fn ($request) => $request->method() === 'POST' && $request->data() === [
+                'billingType' => 'PIX',
+                'pixAutomaticAuthorizationId' => '89060430-aceb-447c-a981-07ee15daf00c',
+            ]);
+        })->with([
+            'array' => fn () => [
+                'billingType' => 'PIX',
+                'pixAutomaticAuthorizationId' => '89060430-aceb-447c-a981-07ee15daf00c',
+            ],
+            'entity' => fn () => PaymentCreate::make()
+                ->billingType('PIX')
+                ->pixAutomaticAuthorizationId('89060430-aceb-447c-a981-07ee15daf00c'),
+        ]);
+
+    });
+
+    describe('identificationField method', function () {
+
+        it('should retrieve the bank slip identification field', function () {
+            $url = 'https://sandbox.asaas.com/api/v3/payments/pay_123/identificationField';
+
+            Http::fake([
+                $url => Http::response([
+                    'identificationField' => '00190000090275928800021932978170187890000005000',
+                    'nossoNumero' => '6543',
+                    'barCode' => '00191878900000050000000002759288002193297817',
+                ]),
+            ]);
+
+            $result = $this->paymentResource->identificationField('pay_123');
+
+            expect($result)->toBeInstanceOf(BankSlip::class)
+                ->and($result->identificationField)->toBe('00190000090275928800021932978170187890000005000')
+                ->and($result->nossoNumero)->toBe('6543')
+                ->and($result->barCode)->toBe('00191878900000050000000002759288002193297817');
+
+            Http::assertSent(fn ($request) => $request->method() === 'GET' && $request->url() === $url);
+        });
+
+    });
+
+    describe('refunds method', function () {
+
+        it('should list the refunds of a payment', function () {
+            $url = 'https://sandbox.asaas.com/api/v3/payments/pay_123/refunds';
+
+            Http::fake([
+                $url => Http::response([
+                    'object' => 'list',
+                    'hasMore' => false,
+                    'totalCount' => 1,
+                    'limit' => 10,
+                    'offset' => 0,
+                    'data' => [[
+                        'dateCreated' => '2024-10-18 10:19:06',
+                        'status' => 'DONE',
+                        'value' => 40,
+                        'refundedSplits' => [['id' => 'split_1', 'value' => 10, 'done' => true]],
+                    ]],
+                ]),
+            ]);
+
+            $result = $this->paymentResource->refunds('pay_123');
+            $refund = $result->getDataAs(Refund::class)->first();
+
+            expect($result)->toBeInstanceOf(ListResponse::class)
+                ->and($refund->status)->toBe('DONE')
+                ->and($refund->value)->toBe(40.0)
+                ->and($refund->dateCreated->format('Y-m-d H:i:s'))->toBe('2024-10-18 10:19:06')
+                ->and($refund->refundedSplits[0])->toBeInstanceOf(RefundedSplit::class);
+
+            Http::assertSent(fn ($request) => $request->method() === 'GET' && $request->url() === $url);
+        });
+
+    });
+
+    describe('refundBankSlip method', function () {
+
+        it('should start the bank slip refund and return the request url', function () {
+            $url = 'https://sandbox.asaas.com/api/v3/payments/pay_123/bankSlip/refund';
+
+            Http::fake([
+                $url => Http::response(['requestUrl' => 'https://sandbox.asaas.com/solicitar-estorno/37ij5mdxwo1234']),
+            ]);
+
+            $result = $this->paymentResource->refundBankSlip('pay_123');
+
+            expect($result)->toBeInstanceOf(BankSlipRefundResponse::class)
+                ->and($result->requestUrl)->toBe('https://sandbox.asaas.com/solicitar-estorno/37ij5mdxwo1234');
+
+            Http::assertSent(fn ($request) => $request->method() === 'POST' && $request->url() === $url);
         });
 
     });

@@ -1,4 +1,4 @@
-m# Transfer Resource
+# Transfer Resource
 
 The `TransferResource` provides methods for creating and managing transfers through the Asaas API. Transfers allow you to move funds between accounts, supporting both bank transfers (TED) and PIX transactions.
 
@@ -23,9 +23,8 @@ $transfer = Asaas::transfers()->create([
 Create a new transfer.
 
 ```php
+use Carbon\Carbon;
 use Leopaulo88\Asaas\Entities\Transfer\TransferCreate;
-use Leopaulo88\Asaas\Enums\TransferOperationType;
-use Leopaulo88\Asaas\Enums\PixAddressKeyType;
 
 // PIX Transfer using array
 $pixTransfer = Asaas::transfers()->create([
@@ -47,7 +46,7 @@ $bankTransfer = Asaas::transfers()->create([
         'ownerName' => 'John Doe',
         'cpfCnpj' => '12345678901',
         'agency' => '1234',
-        'account' => '56789-0',
+        'account' => '56789',
         'accountDigit' => '0',
     ],
     'operationType' => 'TED',
@@ -58,7 +57,7 @@ $bankTransfer = Asaas::transfers()->create([
 $transferData = TransferCreate::make()
     ->value(500.00)
     ->pixAddressKey('11987654321')
-    ->pixAddressKeyType(PixAddressKeyType::PHONE)
+    ->pixAddressKeyType('PHONE')
     ->description('Transfer using entity')
     ->scheduleDate(Carbon::parse('2024-02-20'));
 
@@ -76,7 +75,6 @@ $transfers = Asaas::transfers()->list();
 // List with filters
 $transfers = Asaas::transfers()->list([
     'type' => 'PIX',
-    'status' => 'DONE',
     'offset' => 0,
     'limit' => 20,
     'dateCreated[ge]' => '2024-01-01',
@@ -84,11 +82,11 @@ $transfers = Asaas::transfers()->list([
 ]);
 
 // Access results
-foreach ($transfers->data as $transfer) {
+foreach ($transfers->getData() as $transfer) {
     echo "Transfer ID: {$transfer->id}\n";
     echo "Value: $ {$transfer->value}\n";
-    echo "Type: {$transfer->type->value}\n";
-    echo "Status: {$transfer->status->value}\n";
+    echo "Type: {$transfer->type}\n";
+    echo "Status: {$transfer->status}\n";
 }
 
 echo "Total: {$transfers->totalCount}\n";
@@ -103,9 +101,9 @@ $transfer = Asaas::transfers()->find('tra_000000123456');
 
 echo "Transfer ID: {$transfer->id}\n";
 echo "Value: $ {$transfer->value}\n";
-echo "Type: {$transfer->type->value}\n";
-echo "Status: {$transfer->status->value}\n";
-echo "Operation Type: {$transfer->operationType->value}\n";
+echo "Type: {$transfer->type}\n";
+echo "Status: {$transfer->status}\n";
+echo "Operation Type: {$transfer->operationType}\n";
 
 // Access schedule date
 if ($transfer->scheduleDate) {
@@ -126,7 +124,7 @@ Cancel a transfer (only possible for pending transfers).
 ```php
 $cancelledTransfer = Asaas::transfers()->cancel('tra_000000123456');
 
-if ($cancelledTransfer->status === TransferStatus::CANCELLED) {
+if ($cancelledTransfer->status === 'CANCELLED') {
     echo "Transfer successfully cancelled\n";
 }
 ```
@@ -140,15 +138,13 @@ Entity for creating new transfers:
 ```php
 use Leopaulo88\Asaas\Entities\Transfer\TransferCreate;
 use Leopaulo88\Asaas\Entities\Common\BankAccount;
-use Leopaulo88\Asaas\Enums\TransferOperationType;
-use Leopaulo88\Asaas\Enums\PixAddressKeyType;
 use Carbon\Carbon;
 
 // PIX Transfer
 $pixTransfer = TransferCreate::make()
     ->value(300.00)
     ->pixAddressKey('john@example.com')
-    ->pixAddressKeyType(PixAddressKeyType::EMAIL)
+    ->pixAddressKeyType('EMAIL')
     ->description('PIX payment')
     ->scheduleDate(Carbon::tomorrow());
 
@@ -159,13 +155,13 @@ $bankAccount = BankAccount::make()
     ->ownerName('Jane Smith')
     ->cpfCnpj('98765432100')
     ->agency('5678')
-    ->account('12345-6')
-    ->accountDigit('7');
+    ->account('12345')
+    ->accountDigit('6');
 
 $bankTransfer = TransferCreate::make()
     ->value(750.00)
     ->bankAccount($bankAccount)
-    ->operationType(TransferOperationType::TED)
+    ->operationType('TED')
     ->description('TED transfer')
     ->externalReference('ORDER-12345');
 ```
@@ -189,8 +185,7 @@ $transfer->operationType;         // string - Transfer operation type
 $transfer->description;           // string - Transfer description
 $transfer->externalReference;     // string - External reference ID
 $transfer->failReason;           // string - Failure reason if applicable
-$transfer->pixAddressKey;        // string - PIX key used
-$transfer->bankAccount;          // BankAccount - Bank details for TED
+$transfer->bankAccount;          // BankAccount - Bank details of the recipient, including pixAddressKey
 $transfer->authorized;           // bool - Authorization status
 $transfer->endToEndIdentifier;   // string - E2E ID for PIX
 $transfer->transactionReceiptUrl; // string - Receipt URL
@@ -203,8 +198,6 @@ $transfer->transactionReceiptUrl; // string - Receipt URL
 PIX is Brazil's instant payment system supporting various key types:
 
 ```php
-use Leopaulo88\Asaas\Enums\PixAddressKeyType;
-
 // Phone number
 $transfer = Asaas::transfers()->create([
     'value' => 100.00,
@@ -249,7 +242,7 @@ $transfer = Asaas::transfers()->create([
         'ownerName' => 'Company ABC LTDA',
         'cpfCnpj' => '12345678000195', // CNPJ
         'agency' => '1234',
-        'account' => '56789-0',
+        'account' => '56789',
         'accountDigit' => '1',
     ],
     'operationType' => 'TED',
@@ -272,11 +265,12 @@ Possible transfer statuses:
 ### List Transfers Parameters
 
 - `type` (string) - Filter by transfer type (`PIX`, `TED`, `INTERNAL`)
-- `status` (string) - Filter by status
 - `offset` (int) - Starting element for pagination (default: 0)
 - `limit` (int) - Number of elements to return, max 100 (default: 10)
 - `dateCreated[ge]` (string) - Filter by creation date (greater than or equal) - Format: YYYY-MM-DD
 - `dateCreated[le]` (string) - Filter by creation date (less than or equal) - Format: YYYY-MM-DD
+- `transferDate[ge]` (string) - Filter by transfer date (greater than or equal) - Format: YYYY-MM-DD
+- `transferDate[le]` (string) - Filter by transfer date (less than or equal) - Format: YYYY-MM-DD
 
 ## Scheduled Transfers
 
@@ -303,7 +297,8 @@ $transfer = Asaas::transfers()->create([
         'ownerName' => 'John Doe',
         'cpfCnpj' => '12345678901',
         'agency' => '1234',
-        'account' => '56789-0',
+        'account' => '56789',
+        'accountDigit' => '0',
     ],
     'scheduleDate' => '2024-03-15',
     'description' => 'Scheduled TED transfer'
@@ -323,7 +318,7 @@ try {
     $transfer = Asaas::transfers()->create($data);
 } catch (BadRequestException $e) {
     // Handle validation errors
-    foreach ($e->getErrors() as $error) {
+    foreach ($e->getData()['errors'] ?? [] as $error) {
         echo "Error: {$error['description']}\n";
     }
 } catch (NotFoundException $e) {
@@ -381,11 +376,11 @@ foreach ($requiredFields as $field) {
     }
 }
 
-// Validate transfer type-specific fields
-if ($data['type'] === 'PIX') {
-    if (empty($data['pixAddressKey']) || empty($data['pixAddressKeyType'])) {
-        throw new InvalidArgumentException("PIX transfers require pixAddressKey and pixAddressKeyType");
-    }
+// A transfer goes to an Asaas account, a bank account or a Pix key
+$hasPixKey = !empty($data['pixAddressKey']) && !empty($data['pixAddressKeyType']);
+
+if (empty($data['walletId']) && empty($data['bankAccount']) && !$hasPixKey) {
+    throw new InvalidArgumentException('Send walletId, bankAccount, or pixAddressKey with pixAddressKeyType');
 }
 ```
 
@@ -399,7 +394,7 @@ if ($transfer->scheduleDate && $transfer->scheduleDate->isFuture()) {
     echo "Transfer is scheduled for: {$transfer->scheduleDate->format('Y-m-d H:i:s')}\n";
     
     // You can cancel scheduled transfers
-    if ($transfer->status === TransferStatus::PENDING) {
+    if ($transfer->status === 'PENDING') {
         $cancelled = Asaas::transfers()->cancel($transferId);
     }
 }
@@ -412,20 +407,20 @@ if ($transfer->scheduleDate && $transfer->scheduleDate->isFuture()) {
 $transfer = Asaas::transfers()->find($transferId);
 
 switch ($transfer->status) {
-    case TransferStatus::PENDING:
+    case 'PENDING':
         // Transfer is waiting to be processed
         break;
-    case TransferStatus::BANK_PROCESSING:
+    case 'BANK_PROCESSING':
         // Transfer is being processed by the bank
         break;
-    case TransferStatus::DONE:
+    case 'DONE':
         // Transfer completed successfully
         break;
-    case TransferStatus::FAILED:
+    case 'FAILED':
         // Transfer failed - check failReason
         echo "Transfer failed: {$transfer->failReason}\n";
         break;
-    case TransferStatus::CANCELLED:
+    case 'CANCELLED':
         // Transfer was cancelled
         break;
 }
@@ -456,17 +451,16 @@ $limit = 100;
 do {
     $transfers = Asaas::transfers()->list([
         'offset' => $offset,
-        'limit' => $limit,
-        'status' => 'DONE'
+        'limit' => $limit
     ]);
     
-    foreach ($transfers->data as $transfer) {
+    foreach ($transfers->getData() as $transfer) {
         // Process each transfer
         echo "Processed transfer: {$transfer->id}\n";
     }
     
     $offset += $limit;
-} while ($transfers->hasMore);
+} while ($transfers->hasMore());
 ```
 
 ## Bank Codes Reference
