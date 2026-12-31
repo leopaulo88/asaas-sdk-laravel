@@ -2,6 +2,24 @@
 
 All notable changes to `asaas-sdk-laravel` will be documented in this file.
 
+## v0.7.0 - 2026-12-30
+
+### Changed requests
+
+These calls keep their signatures, but now send what the Asaas docs specify. Review them before upgrading:
+
+- Creating an installment sends `split` and `externalReference` as `splits` and `paymentExternalReference`. If Asaas was ignoring the old names, **splits you already pass may start to apply**.
+- `installments()->updateSplits()` uses `PUT` instead of `POST`.
+- `subscriptions()->updateCreditCard()` uses `POST /subscriptions/{id}/updateCreditCard` instead of `PUT /subscriptions/{id}/creditCard`.
+- `InstallmentCreate::toArray()` returns the new field names.
+
+### What's Changed
+
+* CI: update the changelog through a pull request by @leopaulo88 in https://github.com/leopaulo88/asaas-sdk-laravel/pull/32
+* Add Pix Automático, bank slip and sandbox endpoints, and align requests with the Asaas API by @leopaulo88 in https://github.com/leopaulo88/asaas-sdk-laravel/pull/33
+
+**Full Changelog**: https://github.com/leopaulo88/asaas-sdk-laravel/compare/v0.6.2...v0.7.0
+
 ## v0.6.2 - 2026-12-28
 
 ### What's Changed
@@ -30,9 +48,9 @@ All notable changes to `asaas-sdk-laravel` will be documented in this file.
 
 ### What's Changed
 
-* Bump ramsey/composer-install from 3 to 4 by @dependabot[bot] in https://github.com/leopaulo88/asaas-sdk-laravel/pull/24
-* Bump dependabot/fetch-metadata from 2.4.0 to 3.1.0 by @dependabot[bot] in https://github.com/leopaulo88/asaas-sdk-laravel/pull/26
-* Bump actions/checkout from 6 to 7 by @dependabot[bot] in https://github.com/leopaulo88/asaas-sdk-laravel/pull/27
+* Bump ramsey/composer-install from 3 to 4 by @dependabot\[bot\] in https://github.com/leopaulo88/asaas-sdk-laravel/pull/24
+* Bump dependabot/fetch-metadata from 2.4.0 to 3.1.0 by @dependabot\[bot\] in https://github.com/leopaulo88/asaas-sdk-laravel/pull/26
+* Bump actions/checkout from 6 to 7 by @dependabot\[bot\] in https://github.com/leopaulo88/asaas-sdk-laravel/pull/27
 * Refactor `WebhookResource::list` to return response directly by @leopaulo88 in https://github.com/leopaulo88/asaas-sdk-laravel/pull/28
 
 **Full Changelog**: https://github.com/leopaulo88/asaas-sdk-laravel/compare/v0.5.5...v0.5.6
@@ -49,8 +67,8 @@ All notable changes to `asaas-sdk-laravel` will be documented in this file.
 
 ### What's Changed
 
-* Bump stefanzweifel/git-auto-commit-action from 6 to 7 by @dependabot[bot] in https://github.com/leopaulo88/asaas-sdk-laravel/pull/19
-* Bump actions/checkout from 5 to 6 by @dependabot[bot] in https://github.com/leopaulo88/asaas-sdk-laravel/pull/20
+* Bump stefanzweifel/git-auto-commit-action from 6 to 7 by @dependabot\[bot\] in https://github.com/leopaulo88/asaas-sdk-laravel/pull/19
+* Bump actions/checkout from 5 to 6 by @dependabot\[bot\] in https://github.com/leopaulo88/asaas-sdk-laravel/pull/20
 * Access tokens for accounts by @leopaulo88 in https://github.com/leopaulo88/asaas-sdk-laravel/pull/22
 
 **Full Changelog**: https://github.com/leopaulo88/asaas-sdk-laravel/compare/v0.5.3...v0.5.4
@@ -115,14 +133,14 @@ All notable changes to `asaas-sdk-laravel` will be documented in this file.
 
 ### What's Changed
 
-* Bump actions/checkout from 4 to 5 by @dependabot[bot] in https://github.com/leopaulo88/asaas-sdk-laravel/pull/9
+* Bump actions/checkout from 4 to 5 by @dependabot\[bot\] in https://github.com/leopaulo88/asaas-sdk-laravel/pull/9
 * Feature/finance by @tiagoliveira555 in https://github.com/leopaulo88/asaas-sdk-laravel/pull/11
 
 **Full Changelog**: https://github.com/leopaulo88/asaas-sdk-laravel/compare/v0.4.0...v0.4.1
 
 ## V0.4.0 - 2025-08-13
 
-_No release notes._
+*No release notes.*
 
 ## v0.3.1-beta - 2025-08-07
 
